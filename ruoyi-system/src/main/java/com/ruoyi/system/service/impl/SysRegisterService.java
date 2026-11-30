@@ -14,8 +14,8 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.manager.AsyncManager;
 import com.ruoyi.framework.manager.factory.AsyncFactory;
-import com.ruoyi.system.service.ISysConfigService;
 import com.ruoyi.system.service.ISysUserService;
+import com.ruoyi.system.service.SysConfigService;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -23,7 +23,7 @@ import javax.annotation.Resource;
 /**
  * 注册校验方法
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Component
 public class SysRegisterService {
@@ -32,7 +32,7 @@ public class SysRegisterService {
     private ISysUserService userService;
 
     @Resource
-    private ISysConfigService configService;
+    private SysConfigService configService;
 
     @Resource
     private RedisCache redisCache;
@@ -49,7 +49,7 @@ public class SysRegisterService {
         sysUser.setUserName(username);
 
         // 验证码开关
-        boolean captchaEnabled = configService.selectCaptchaEnabled();
+        boolean captchaEnabled = configService.getCaptchaEnabled();
         if (captchaEnabled) {
             validateCaptcha(registerBody.getCode(), registerBody.getUuid());
         }

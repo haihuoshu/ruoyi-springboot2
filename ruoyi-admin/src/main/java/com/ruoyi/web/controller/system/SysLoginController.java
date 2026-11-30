@@ -11,8 +11,8 @@ import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.web.service.TokenService;
-import com.ruoyi.system.service.ISysConfigService;
 import com.ruoyi.system.service.ISysMenuService;
+import com.ruoyi.system.service.SysConfigService;
 import com.ruoyi.system.service.impl.SysLoginService;
 import com.ruoyi.system.service.impl.SysPermissionService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * 登录验证
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @RestController
 public class SysLoginController {
@@ -46,7 +46,7 @@ public class SysLoginController {
     private TokenService tokenService;
 
     @Resource
-    private ISysConfigService configService;
+    private SysConfigService configService;
 
     /**
      * 登录方法
@@ -105,18 +105,18 @@ public class SysLoginController {
 
     // 获取用户密码自定义配置规则
     public String getSysAccountChrtype() {
-        return Convert.toStr(configService.selectConfigByKey("sys.account.chrtype"), "0");
+        return Convert.toStr(configService.getConfigValue("sys.account.chrtype"), "0");
     }
 
     // 检查初始密码是否提醒修改
     public boolean initPasswordIsModify(Date pwdUpdateDate) {
-        Integer initPasswordModify = Convert.toInt(configService.selectConfigByKey("sys.account.initPasswordModify"));
+        Integer initPasswordModify = Convert.toInt(configService.getConfigValue("sys.account.initPasswordModify"));
         return initPasswordModify != null && initPasswordModify == 1 && pwdUpdateDate == null;
     }
 
     // 检查密码是否过期
     public boolean passwordIsExpiration(Date pwdUpdateDate) {
-        Integer passwordValidateDays = Convert.toInt(configService.selectConfigByKey("sys.account.passwordValidateDays"));
+        Integer passwordValidateDays = Convert.toInt(configService.getConfigValue("sys.account.passwordValidateDays"));
         if (passwordValidateDays != null && passwordValidateDays > 0) {
             if (StringUtils.isNull(pwdUpdateDate)) {
                 // 如果从未修改过初始密码，直接提醒过期

@@ -1,76 +1,87 @@
 package com.ruoyi.system.service.impl;
 
-import java.util.Collection;
-import java.util.List;
-import javax.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
+import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.system.domain.SysConfig;
+import com.ruoyi.system.converter.SysConfigConverter;
+import com.ruoyi.system.dto.SysConfigCreateDto;
+import com.ruoyi.system.dto.SysConfigUpdateDto;
+import com.ruoyi.system.entity.SysConfig;
 import com.ruoyi.system.mapper.SysConfigMapper;
-import com.ruoyi.system.service.ISysConfigService;
+import com.ruoyi.system.query.SysConfigQuery;
+import com.ruoyi.system.service.SysConfigService;
+import com.ruoyi.system.vo.SysConfigVo;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.compress.utils.Lists;
+import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.annotation.Resource;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 
 /**
- * 参数配置 服务层实现
- * 
- * @author ruoyi
+ * 配置表 服务层实现
+ *
+ * @author haihuoshu
  */
+@Transactional(rollbackFor = Exception.class)
 @Service
-public class SysConfigServiceImpl implements ISysConfigService
-{
-    @Autowired
-    private SysConfigMapper configMapper;
+public class SysConfigServiceImpl implements SysConfigService {
 
-    @Autowired
+    @Resource
+    private SysConfigConverter sysConfigConverter;
+    @Resource
+    private SysConfigMapper sysConfigMapper;
+
+    @Resource
     private RedisCache redisCache;
 
     /**
-     * 项目启动时，初始化参数到缓存
+     * 分页查询配置列表
+     *
+     * @param query 配置查询参数
+     * @return 配置分页对象
      */
-    @PostConstruct
-    public void init()
-    {
-        loadingConfigCache();
+    @Override
+    public Page<SysConfigVo> pageConfig(SysConfigQuery query) {
+        return sysConfigMapper.selectPageByQuery(query)
+                .map(sysConfigConverter::toVo);
     }
 
     /**
-     * 查询参数配置信息
-     * 
-     * @param configId 参数配置ID
-     * @return 参数配置信息
+     * 查询配置信息
+     *
+     * @param configId 配置ID
+     * @return 配置信息
      */
     @Override
-    public SysConfig selectConfigById(Long configId)
-    {
-        SysConfig config = new SysConfig();
-        config.setConfigId(configId);
-        return configMapper.selectConfig(config);
+    public SysConfigVo getConfig(Long configId) {
+        SysConfig config = this.validateConfigExists(configId);
+        return sysConfigConverter.toVo(config);
     }
 
     /**
-     * 根据键名查询参数配置信息
-     * 
-     * @param configKey 参数key
-     * @return 参数键值
+     * 查询配置值
+     *
+     * @param configKey 配置键
+     * @return 配置值
      */
     @Override
-    public String selectConfigByKey(String configKey)
-    {
-        String configValue = Convert.toStr(redisCache.getCacheObject(getCacheKey(configKey)));
-        if (StringUtils.isNotEmpty(configValue))
-        {
+    public String getConfigValue(String configKey) {
+        String configValue = redisCache.getCacheObject(getCacheKey(configKey));
+        if (Objects.nonNull(configValue)) {
             return configValue;
         }
-        SysConfig config = new SysConfig();
-        config.setConfigKey(configKey);
-        SysConfig retConfig = configMapper.selectConfig(config);
-        if (StringUtils.isNotNull(retConfig))
-        {
+
+        SysConfig retConfig = sysConfigMapper.selectOneByConfigKey(configKey);
+        if (Objects.nonNull(retConfig)) {
             redisCache.setCacheObject(getCacheKey(configKey), retConfig.getConfigValue());
             return retConfig.getConfigValue();
         }
@@ -79,151 +90,135 @@ public class SysConfigServiceImpl implements ISysConfigService
 
     /**
      * 获取验证码开关
-     * 
+     *
      * @return true开启，false关闭
      */
     @Override
-    public boolean selectCaptchaEnabled()
-    {
-        String captchaEnabled = selectConfigByKey("sys.account.captchaEnabled");
-        if (StringUtils.isEmpty(captchaEnabled))
-        {
-            return true;
+    public boolean getCaptchaEnabled() {
+        String captchaEnabled = getConfigValue("sys.account.captchaEnabled");
+        if (StringUtils.isEmpty(captchaEnabled)) {
+            return false;
         }
         return Convert.toBool(captchaEnabled);
     }
 
     /**
-     * 查询参数配置列表
-     * 
-     * @param config 参数配置信息
-     * @return 参数配置集合
+     * 新增参数配置
+     *
+     * @param dto 参数配置信息
      */
     @Override
-    public List<SysConfig> selectConfigList(SysConfig config)
-    {
-        return configMapper.selectConfigList(config);
+    public void insertConfig(SysConfigCreateDto dto) {
+        this.validateConfigKeyUnique(null, dto.getConfigKey());
+
+        SysConfig entity = sysConfigConverter.toEntity(dto);
+
+        int row = sysConfigMapper.insert(entity);
+        if (row > 0) {
+            redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
+        }
     }
 
     /**
-     * 新增参数配置
-     * 
-     * @param config 参数配置信息
-     * @return 结果
+     * 校验配置是否存在
+     *
+     * @param configId 配置ID
+     * @return 配置信息
      */
-    @Override
-    public int insertConfig(SysConfig config)
-    {
-        int row = configMapper.insertConfig(config);
-        if (row > 0)
-        {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
+    private SysConfig validateConfigExists(Long configId) {
+        SysConfig config = sysConfigMapper.selectOneById(configId);
+        if (Objects.isNull(config)) {
+            throw new ServiceException("配置不存在");
         }
-        return row;
+        return config;
+    }
+
+    /**
+     * 校验配置键是否唯一
+     *
+     * @param configId  配置ID
+     * @param configKey 配置键名
+     */
+    public void validateConfigKeyUnique(Long configId, String configKey) {
+        SysConfig config = sysConfigMapper.selectOneByConfigKey(configKey);
+        if (Objects.nonNull(config) && ObjectUtils.notEqual(config.getId(), configId)) {
+            throw new ServiceException("配置键已存在");
+        }
     }
 
     /**
      * 修改参数配置
-     * 
-     * @param config 参数配置信息
-     * @return 结果
+     *
+     * @param dto 参数配置信息
      */
     @Override
-    public int updateConfig(SysConfig config)
-    {
-        SysConfig temp = configMapper.selectConfigById(config.getConfigId());
-        if (!StringUtils.equals(temp.getConfigKey(), config.getConfigKey()))
-        {
-            redisCache.deleteObject(getCacheKey(temp.getConfigKey()));
+    public void updateConfig(SysConfigUpdateDto dto) {
+        SysConfig config = this.validateConfigExists(dto.getId());
+
+        this.validateConfigKeyUnique(dto.getId(), dto.getConfigKey());
+
+        if (ObjectUtils.notEqual(config.getConfigKey(), dto.getConfigKey())) {
+            redisCache.deleteObject(getCacheKey(config.getConfigKey()));
         }
 
-        int row = configMapper.updateConfig(config);
-        if (row > 0)
-        {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
+        SysConfig entity = sysConfigConverter.toEntity(dto);
+
+        int row = sysConfigMapper.update(entity);
+        if (row > 0) {
+            redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
         }
-        return row;
     }
 
     /**
      * 批量删除参数信息
-     * 
+     *
      * @param configIds 需要删除的参数ID
      */
     @Override
-    public void deleteConfigByIds(Long[] configIds)
-    {
-        for (Long configId : configIds)
-        {
-            SysConfig config = selectConfigById(configId);
-            if (StringUtils.equals(UserConstants.YES, config.getConfigType()))
-            {
-                throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
-            }
-            configMapper.deleteConfigById(configId);
-            redisCache.deleteObject(getCacheKey(config.getConfigKey()));
-        }
-    }
+    public void deleteConfig(List<Long> configIds) {
+        List<SysConfig> configList = sysConfigMapper.selectListByIds(configIds);
 
-    /**
-     * 加载参数缓存数据
-     */
-    @Override
-    public void loadingConfigCache()
-    {
-        List<SysConfig> configsList = configMapper.selectConfigList(new SysConfig());
-        for (SysConfig config : configsList)
-        {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
-        }
-    }
+        List<String> configKeys = Lists.newArrayList();
 
-    /**
-     * 清空参数缓存数据
-     */
-    @Override
-    public void clearConfigCache()
-    {
-        Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
-        redisCache.deleteObject(keys);
+        if (CollectionUtils.isNotEmpty(configList)) {
+            configList.forEach(config -> {
+                if (Objects.equals(UserConstants.YES, config.getConfigType())) {
+                    throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
+                }
+                configKeys.add(this.getCacheKey(config.getConfigKey()));
+            });
+        }
+
+        sysConfigMapper.deleteBatchByIds(configIds);
+
+        redisCache.deleteObject(configKeys);
     }
 
     /**
      * 重置参数缓存数据
      */
     @Override
-    public void resetConfigCache()
-    {
-        clearConfigCache();
-        loadingConfigCache();
-    }
+    public void refreshConfigCache() {
+        Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
+        redisCache.deleteObject(keys);
 
-    /**
-     * 校验参数键名是否唯一
-     * 
-     * @param config 参数配置信息
-     * @return 结果
-     */
-    @Override
-    public boolean checkConfigKeyUnique(SysConfig config)
-    {
-        Long configId = StringUtils.isNull(config.getConfigId()) ? -1L : config.getConfigId();
-        SysConfig info = configMapper.checkConfigKeyUnique(config.getConfigKey());
-        if (StringUtils.isNotNull(info) && info.getConfigId().longValue() != configId.longValue())
-        {
-            return UserConstants.NOT_UNIQUE;
+        List<SysConfig> configList = sysConfigMapper.selectAll();
+        if (CollectionUtils.isEmpty(configList)) {
+            return;
         }
-        return UserConstants.UNIQUE;
+        for (SysConfig config : configList) {
+            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
+        }
     }
 
     /**
-     * 设置cache key
-     * 
+     * 获取缓存键
+     *
      * @param configKey 参数键
-     * @return 缓存键key
+     * @return 缓存键
      */
-    private String getCacheKey(String configKey)
-    {
+    private String getCacheKey(String configKey) {
         return CacheConstants.SYS_CONFIG_KEY + configKey;
     }
+
 }

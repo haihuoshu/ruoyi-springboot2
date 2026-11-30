@@ -1,79 +1,50 @@
 package com.ruoyi.system.mapper;
 
-import com.ruoyi.system.domain.SysConfig;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.ruoyi.common.utils.DateUtils;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.system.entity.SysConfig;
+import com.ruoyi.system.query.SysConfigQuery;
 import org.apache.ibatis.annotations.Mapper;
-
-import java.util.List;
 
 /**
  * 参数配置 数据层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysConfigMapper
-{
-    /**
-     * 查询参数配置信息
-     *
-     * @param config 参数配置信息
-     * @return 参数配置信息
-     */
-    SysConfig selectConfig(SysConfig config);
+public interface SysConfigMapper extends BaseMapperPlus<SysConfig> {
 
     /**
-     * 通过ID查询配置
+     * 根据查询参数分页查询配置列表
      *
-     * @param configId 参数ID
-     * @return 参数配置信息
+     * @param query 配置查询参数
+     * @return 配置分页对象
      */
-    SysConfig selectConfigById(Long configId);
+    default Page<SysConfig> selectPageByQuery(SysConfigQuery query) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysConfig::getConfigName).like(query.getConfigName(), StringUtils::isNotBlank)
+                .and(SysConfig::getConfigKey).like(query.getConfigKey(), StringUtils::isNotBlank)
+                .and(SysConfig::getConfigType).eq(query.getConfigType(), StringUtils::isNotBlank)
+                .and(SysConfig::getCreatedTime).ge(DateUtils.startOfDay(query.getStartDate()))
+                .and(SysConfig::getCreatedTime).le(DateUtils.endOfDay(query.getEndDate()))
+                .orderBy(SysConfig::getCreatedTime).desc();
+
+        return paginate(query.getPageNumber(), query.getPageSize(), wrapper);
+    }
 
     /**
-     * 查询参数配置列表
+     * 根据配置键查询配置
      *
-     * @param config 参数配置信息
-     * @return 参数配置集合
+     * @param configKey 配置键
+     * @return 配置信息
      */
-    List<SysConfig> selectConfigList(SysConfig config);
+    default SysConfig selectOneByConfigKey(String configKey) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysConfig::getConfigKey).eq(configKey);
 
-    /**
-     * 根据键名查询参数配置信息
-     *
-     * @param configKey 参数键名
-     * @return 参数配置信息
-     */
-    SysConfig checkConfigKeyUnique(String configKey);
-
-    /**
-     * 新增参数配置
-     *
-     * @param config 参数配置信息
-     * @return 结果
-     */
-    int insertConfig(SysConfig config);
-
-    /**
-     * 修改参数配置
-     *
-     * @param config 参数配置信息
-     * @return 结果
-     */
-    int updateConfig(SysConfig config);
-
-    /**
-     * 删除参数配置
-     *
-     * @param configId 参数ID
-     * @return 结果
-     */
-    int deleteConfigById(Long configId);
-
-    /**
-     * 批量删除参数信息
-     *
-     * @param configIds 需要删除的参数ID
-     * @return 结果
-     */
-    int deleteConfigByIds(Long[] configIds);
+        return selectOneByQuery(wrapper);
+    }
 }
