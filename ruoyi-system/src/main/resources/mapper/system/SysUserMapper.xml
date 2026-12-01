@@ -47,16 +47,16 @@
     </resultMap>
 
     <sql id="selectUserVo">
-        SELECT u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.pwd_update_date, u.create_by, u.create_time, u.update_by, u.update_time, u.remark, d.dept_id, d.parent_id, d.ancestors, d.dept_name, d.order_num, d.leader, d.status AS dept_status, r.role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status AS role_status
+        SELECT u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.pwd_update_date, u.create_by, u.create_time, u.update_by, u.update_time, u.remark, d.id AS dept_id, d.parent_id, d.ancestors, d.dept_name, d.order_num, d.leader, d.status AS dept_status, r.role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status AS role_status
         FROM sys_user u
-        LEFT JOIN sys_dept d ON u.dept_id = d.dept_id
+        LEFT JOIN sys_dept d ON u.dept_id = d.id
         LEFT JOIN sys_user_role ur ON u.user_id = ur.user_id
         LEFT JOIN sys_role r ON r.role_id = ur.role_id
     </sql>
 
     <select id="selectUserList" parameterType="com.ruoyi.common.core.domain.entity.SysUser" resultMap="SysUserResult">
 		SELECT u.user_id, u.dept_id, u.nick_name, u.user_name, u.email, u.avatar, u.phonenumber, u.sex, u.status, u.del_flag, u.login_ip, u.login_date, u.create_by, u.create_time, u.remark, d.dept_name, d.leader FROM sys_user u
-		LEFT JOIN sys_dept d ON u.dept_id = d.dept_id
+		LEFT JOIN sys_dept d ON u.dept_id = d.id
 		WHERE u.del_flag = '0'
 		<if test="userId != null and userId != 0">
 			AND u.user_id = #{userId}
@@ -77,7 +77,7 @@
 			AND DATE_FORMAT(u.create_time,'%Y%m%d') &lt;= DATE_FORMAT(#{params.endTime},'%Y%m%d')
 		</if>
 		<if test="deptId != null and deptId != 0">
-			AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.dept_id FROM sys_dept t WHERE FIND_IN_SET(#{deptId}, ancestors) ))
+			AND (u.dept_id = #{deptId} OR u.dept_id IN ( SELECT t.id FROM sys_dept t WHERE FIND_IN_SET(#{deptId}, ancestors) ))
 		</if>
 		<!-- 数据范围过滤 -->
 		${params.dataScope}
@@ -86,7 +86,7 @@
     <select id="selectAllocatedList" parameterType="com.ruoyi.common.core.domain.entity.SysUser" resultMap="SysUserResult">
 	    SELECT DISTINCT u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.phonenumber, u.status, u.create_time
 	    FROM sys_user u
-			 LEFT JOIN sys_dept d ON u.dept_id = d.dept_id
+			 LEFT JOIN sys_dept d ON u.dept_id = d.id
 			 LEFT JOIN sys_user_role ur ON u.user_id = ur.user_id
 			 LEFT JOIN sys_role r ON r.role_id = ur.role_id
 	    WHERE u.del_flag = '0' AND r.role_id = #{roleId}
@@ -103,7 +103,7 @@
     <select id="selectUnallocatedList" parameterType="com.ruoyi.common.core.domain.entity.SysUser" resultMap="SysUserResult">
 	    SELECT DISTINCT u.user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.phonenumber, u.status, u.create_time
 	    FROM sys_user u
-			 LEFT JOIN sys_dept d ON u.dept_id = d.dept_id
+			 LEFT JOIN sys_dept d ON u.dept_id = d.id
 			 LEFT JOIN sys_user_role ur ON u.user_id = ur.user_id
 			 LEFT JOIN sys_role r ON r.role_id = ur.role_id
 	    WHERE u.del_flag = '0' AND (r.role_id != #{roleId} OR r.role_id IS NULL)

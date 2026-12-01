@@ -1,128 +1,136 @@
 package com.ruoyi.system.mapper;
 
-import com.ruoyi.common.core.domain.entity.SysDept;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.row.Db;
+import com.ruoyi.common.constant.UserConstants;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.system.entity.SysDept;
+import com.ruoyi.system.query.SysDeptQuery;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
- * 部门管理 数据层
+ * 部门表 数据访问层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysDeptMapper
-{
-    /**
-     * 查询部门管理数据
-     *
-     * @param dept 部门信息
-     * @return 部门信息集合
-     */
-    List<SysDept> selectDeptList(SysDept dept);
+public interface SysDeptMapper extends BaseMapperPlus<SysDept> {
 
     /**
-     * 根据角色ID查询部门树信息
+     * 根据查询参数查询部门列表
      *
-     * @param roleId 角色ID
-     * @param deptCheckStrictly 部门树选择项是否关联显示
-     * @return 选中部门列表
-     */
-    List<Long> selectDeptListByRoleId(@Param("roleId") Long roleId, @Param("deptCheckStrictly") boolean deptCheckStrictly);
-
-    /**
-     * 根据部门ID查询信息
-     *
-     * @param deptId 部门ID
-     * @return 部门信息
-     */
-    SysDept selectDeptById(Long deptId);
-
-    /**
-     * 根据ID查询所有子部门
-     *
-     * @param deptId 部门ID
+     * @param query     部门查询参数
+     * @param dataScope 数据权限过滤SQL
      * @return 部门列表
      */
-    List<SysDept> selectChildrenDeptById(Long deptId);
+    default List<SysDept> selectListByQuery(SysDeptQuery query, String dataScope) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDept::getDeptName).like(query.getDeptName(), StringUtils::isNotBlank)
+                .and(SysDept::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
+                .and(qw -> qw.and(dataScope), StringUtils.isNotBlank(dataScope))
+                .orderBy(SysDept::getParentId).asc()
+                .orderBy(SysDept::getOrderNum).asc();
+
+        return selectListByQuery(wrapper);
+    }
 
     /**
-     * 根据ID查询所有子部门（正常状态）
-     *
-     * @param deptId 部门ID
-     * @return 子部门数
-     */
-    int selectNormalChildrenDeptById(Long deptId);
-
-    /**
-     * 是否存在子节点
-     *
-     * @param deptId 部门ID
-     * @return 结果
-     */
-    int hasChildByDeptId(Long deptId);
-
-    /**
-     * 查询部门是否存在用户
-     *
-     * @param deptId 部门ID
-     * @return 结果
-     */
-    int checkDeptExistUser(Long deptId);
-
-    /**
-     * 校验部门名称是否唯一
+     * 根据部门名称与父部门ID查询部门
      *
      * @param deptName 部门名称
      * @param parentId 父部门ID
-     * @return 结果
+     * @return 部门信息
      */
-    SysDept checkDeptNameUnique(@Param("deptName") String deptName, @Param("parentId") Long parentId);
+    default SysDept selectOneByDeptName(String deptName, Long parentId) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDept::getDeptName).eq(deptName)
+                .and(SysDept::getParentId).eq(parentId);
+
+        return selectOneByQuery(wrapper);
+    }
 
     /**
-     * 新增部门信息
-     *
-     * @param dept 部门信息
-     * @return 结果
-     */
-    int insertDept(SysDept dept);
-
-    /**
-     * 修改部门信息
-     *
-     * @param dept 部门信息
-     * @return 结果
-     */
-    int updateDept(SysDept dept);
-
-    /**
-     * 修改所在部门正常状态
-     *
-     * @param deptIds 部门ID组
-     */
-    void updateDeptStatusNormal(Long[] deptIds);
-
-    /**
-     * 修改子元素关系
-     *
-     * @param depts 子元素
-     * @return 结果
-     */
-    int updateDeptChildren(@Param("depts") List<SysDept> depts);
-
-    /**
-     * 保存部门排序
-     *
-     * @param dept 部门信息
-     */
-    void updateDeptSort(SysDept dept);
-
-    /**
-     * 删除部门管理信息
+     * 根据部门ID查询所有子部门
      *
      * @param deptId 部门ID
-     * @return 结果
+     * @return 子部门列表
      */
-    int deleteDeptById(Long deptId);
+    default List<SysDept> selectChildrenByDeptId(Long deptId) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and("find_in_set(" + deptId + ", ancestors)");
+
+        return selectListByQuery(wrapper);
+    }
+
+    /**
+     * 根据部门ID统计正常状态的子部门数
+     *
+     * @param deptId 部门ID
+     * @return 正常状态的子部门数
+     */
+    default long countNormalChildrenByDeptId(Long deptId) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDept::getStatus).eq(UserConstants.DEPT_NORMAL)
+                .and("find_in_set(" + deptId + ", ancestors)");
+
+        return selectCountByQuery(wrapper);
+    }
+
+    /**
+     * 根据部门ID统计直接子部门数
+     *
+     * @param deptId 部门ID
+     * @return 直接子部门数
+     */
+    default long countChildByDeptId(Long deptId) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDept::getParentId).eq(deptId);
+
+        return selectCountByQuery(wrapper);
+    }
+
+    /**
+     * 根据部门ID统计未删除的用户数
+     *
+     * @param deptId 部门ID
+     * @return 用户数
+     */
+    default long countUserByDeptId(Long deptId) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .from("sys_user")
+                .and("dept_id = " + deptId)
+                .and("del_flag = '0'");
+
+        return Db.selectCountByQuery(wrapper);
+    }
+
+    /**
+     * 批量启用部门
+     *
+     * @param deptIds 部门ID集合
+     */
+    default void updateDeptStatusNormal(Collection<Long> deptIds) {
+        SysDept entity = new SysDept();
+        entity.setStatus(UserConstants.DEPT_NORMAL);
+
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDept::getId).in(deptIds);
+
+        updateByQuery(entity, wrapper);
+    }
+
+    /**
+     * 根据角色ID查询部门ID列表
+     *
+     * @param roleId            角色ID
+     * @param deptCheckStrictly 部门树选择项是否关联显示
+     * @return 选中部门ID列表
+     */
+    List<Long> selectDeptListByRoleId(@Param("roleId") Long roleId, @Param("deptCheckStrictly") boolean deptCheckStrictly);
+
 }
