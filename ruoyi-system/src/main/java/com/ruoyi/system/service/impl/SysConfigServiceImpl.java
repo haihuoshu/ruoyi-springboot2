@@ -113,10 +113,9 @@ public class SysConfigServiceImpl implements SysConfigService {
 
         SysConfig entity = sysConfigConverter.toEntity(dto);
 
-        int row = sysConfigMapper.insert(entity);
-        if (row > 0) {
-            redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
-        }
+        sysConfigMapper.insertOnDuplicateKeyUpdate(entity);
+
+        redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
     }
 
     /**

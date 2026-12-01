@@ -10,7 +10,7 @@ import com.ruoyi.system.query.SysConfigQuery;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 参数配置 数据层
+ * 配置表 数据访问层
  *
  * @author haihuoshu
  */

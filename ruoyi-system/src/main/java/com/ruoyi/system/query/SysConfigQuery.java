@@ -1,16 +1,16 @@
 package com.ruoyi.system.query;
 
-import com.ruoyi.common.annotation.Excel;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import javax.validation.constraints.Min;
 import javax.validation.constraints.NotNull;
+import java.io.Serializable;
 import java.time.LocalDate;
 
 @Schema(description = "配置查询参数")
 @Data
-public class SysConfigQuery {
+public class SysConfigQuery implements Serializable {
 
     @Schema(description = "当前页码", example = "1")
     @NotNull(message = "当前页码不能为空")
@@ -22,31 +22,19 @@ public class SysConfigQuery {
     @Min(value = 1, message = "每页条数不能小于1")
     private Long pageSize;
 
-    /**
-     * 参数名称
-     */
-    @Excel(name = "参数名称")
+    @Schema(description = "参数名称")
     private String configName;
 
-    /**
-     * 参数键名
-     */
-    @Excel(name = "参数键名")
+    @Schema(description = "参数键")
     private String configKey;
 
-    /**
-     * 系统内置（Y是 N否）
-     */
-    @Excel(name = "系统内置", readConverterExp = "Y=是,N=否")
+    @Schema(description = "系统内置（Y是 N否）")
     private String configType;
 
-    /**
-     * 创建时间
-     */
-    @Excel(name = "创建时间")
+    @Schema(description = "开始日期")
     private LocalDate startDate;
 
-    @Excel(name = "结束时间")
+    @Schema(description = "结束日期")
     private LocalDate endDate;
 
 }
