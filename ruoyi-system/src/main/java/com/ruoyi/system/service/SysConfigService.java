@@ -52,7 +52,7 @@ public interface SysConfigService {
      *
      * @param dto 配置信息
      */
-    void insertConfig(@Valid SysConfigCreateDto dto);
+    void createConfig(@Valid SysConfigCreateDto dto);
 
     /**
      * 修改配置

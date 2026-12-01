@@ -108,7 +108,7 @@ public class SysConfigServiceImpl implements SysConfigService {
      * @param dto 参数配置信息
      */
     @Override
-    public void insertConfig(SysConfigCreateDto dto) {
+    public void createConfig(SysConfigCreateDto dto) {
         this.validateConfigKeyUnique(null, dto.getConfigKey());
 
         SysConfig entity = sysConfigConverter.toEntity(dto);

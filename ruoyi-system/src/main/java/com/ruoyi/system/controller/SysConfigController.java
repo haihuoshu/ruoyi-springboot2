@@ -72,7 +72,7 @@ public class SysConfigController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:config:add')")
     @PostMapping("/create")
     public R<Void> create(@RequestBody @Valid SysConfigCreateDto dto) {
-        configService.insertConfig(dto);
+        configService.createConfig(dto);
         return R.ok();
     }
 
