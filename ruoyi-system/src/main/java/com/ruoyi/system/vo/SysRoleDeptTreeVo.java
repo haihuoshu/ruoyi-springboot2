@@ -1,5 +1,7 @@
 package com.ruoyi.system.vo;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.ruoyi.common.core.domain.TreeSelect;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -11,7 +13,8 @@ import java.util.List;
 @Data
 public class SysRoleDeptTreeVo implements Serializable {
 
-    @Schema(description = "选中部门ID列表")
+    @Schema(description = "选中部门ID列表（字符串，与树节点ID类型一致）")
+    @JsonSerialize(contentUsing = ToStringSerializer.class)
     private List<Long> checkedKeys;
 
     @Schema(description = "部门下拉树列表")

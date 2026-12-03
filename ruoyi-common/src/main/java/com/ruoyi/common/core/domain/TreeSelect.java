@@ -1,6 +1,8 @@
 package com.ruoyi.common.core.domain;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
 import java.io.Serializable;
 import java.util.List;
@@ -15,7 +17,10 @@ public class TreeSelect implements Serializable
 {
     private static final long serialVersionUID = 1L;
 
-    /** 节点ID */
+    /**
+     * 节点ID（雪花ID超出JS安全整数范围，序列化为字符串）
+     */
+    @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
 
     /** 节点名称 */
