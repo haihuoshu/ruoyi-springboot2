@@ -11,10 +11,11 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.system.query.SysDeptQuery;
-import com.ruoyi.system.service.ISysRoleService;
 import com.ruoyi.system.service.ISysUserService;
 import com.ruoyi.system.service.SysDeptService;
 import com.ruoyi.system.service.SysPostService;
+import com.ruoyi.system.service.SysRoleService;
+import com.ruoyi.system.vo.SysRoleVo;
 import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -39,7 +40,7 @@ public class SysUserController extends BaseController {
     private ISysUserService userService;
 
     @Resource
-    private ISysRoleService roleService;
+    private SysRoleService roleService;
 
     @Resource
     private SysDeptService deptService;
@@ -98,8 +99,8 @@ public class SysUserController extends BaseController {
             ajax.put("postIds", postService.listPostIdsByUserId(userId));
             ajax.put("roleIds", sysUser.getRoles().stream().map(SysRole::getRoleId).collect(Collectors.toList()));
         }
-        List<SysRole> roles = roleService.selectRoleAll();
-        ajax.put("roles", SecurityUtils.isAdmin(userId) ? roles : roles.stream().filter(r -> !r.isAdmin()).collect(Collectors.toList()));
+        List<SysRoleVo> roles = roleService.listRoleAll();
+        ajax.put("roles", SecurityUtils.isAdmin(userId) ? roles : roles.stream().filter(r -> !"1".equals(r.getId())).collect(Collectors.toList()));
         ajax.put("posts", postService.listPostAll());
         return ajax;
     }
@@ -195,9 +196,9 @@ public class SysUserController extends BaseController {
     public AjaxResult authRole(@PathVariable("userId") Long userId) {
         AjaxResult ajax = AjaxResult.success();
         SysUser user = userService.selectUserById(userId);
-        List<SysRole> roles = roleService.selectRolesByUserId(userId);
+        List<SysRoleVo> roles = roleService.listRoleByUserId(userId);
         ajax.put("user", user);
-        ajax.put("roles", SecurityUtils.isAdmin(userId) ? roles : roles.stream().filter(r -> !r.isAdmin()).collect(Collectors.toList()));
+        ajax.put("roles", SecurityUtils.isAdmin(userId) ? roles : roles.stream().filter(r -> !"1".equals(r.getId())).collect(Collectors.toList()));
         return ajax;
     }
 

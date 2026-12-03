@@ -5,8 +5,8 @@ import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.system.service.ISysRoleService;
 import com.ruoyi.system.service.SysMenuService;
+import com.ruoyi.system.service.SysRoleService;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -25,7 +25,7 @@ public class SysPermissionService
 {
 
     @Resource
-    private ISysRoleService roleService;
+    private SysRoleService roleService;
 
     @Resource
     private SysMenuService menuService;
@@ -46,7 +46,7 @@ public class SysPermissionService
         }
         else
         {
-            roles.addAll(roleService.selectRolePermissionByUserId(user.getUserId()));
+            roles.addAll(roleService.listRolePermsByUserId(user.getUserId()));
         }
         return roles;
     }

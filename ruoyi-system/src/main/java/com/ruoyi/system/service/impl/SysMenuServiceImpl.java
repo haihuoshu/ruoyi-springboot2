@@ -3,7 +3,6 @@ package com.ruoyi.system.service.impl;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.TreeSelect;
-import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
@@ -14,6 +13,7 @@ import com.ruoyi.system.dto.SysMenuCreateDto;
 import com.ruoyi.system.dto.SysMenuSortDto;
 import com.ruoyi.system.dto.SysMenuUpdateDto;
 import com.ruoyi.system.entity.SysMenu;
+import com.ruoyi.system.entity.SysRole;
 import com.ruoyi.system.mapper.SysMenuMapper;
 import com.ruoyi.system.mapper.SysRoleMapper;
 import com.ruoyi.system.query.SysMenuQuery;
@@ -91,12 +91,12 @@ public class SysMenuServiceImpl implements SysMenuService {
      */
     @Override
     public SysRoleMenuTreeVo listRoleMenuTree(Long roleId) {
-        SysRole role = sysRoleMapper.selectRoleById(roleId);
+        SysRole role = sysRoleMapper.selectOneById(roleId);
         if (Objects.isNull(role)) {
             throw new ServiceException("角色不存在");
         }
         SysRoleMenuTreeVo vo = new SysRoleMenuTreeVo();
-        vo.setCheckedKeys(sysMenuMapper.selectMenuListByRoleId(roleId, role.isMenuCheckStrictly()));
+        vo.setCheckedKeys(sysMenuMapper.selectMenuListByRoleId(roleId, role.getMenuCheckStrictly()));
         vo.setMenus(this.listMenuTree(new SysMenuQuery()));
         return vo;
     }
