@@ -453,89 +453,114 @@ create table sys_oper_log (
 
 
 -- ----------------------------
--- 11、字典类型表
+-- 11、字典表（合并原字典类型表与字典数据表，parent_id=0为类型节点，子节点为字典数据）
 -- ----------------------------
-drop table if exists sys_dict_type;
-create table sys_dict_type
+DROP TABLE IF EXISTS sys_dict;
+CREATE TABLE sys_dict
 (
-  dict_id          bigint(20)      not null auto_increment    comment '字典主键',
-  dict_name        varchar(100)    default ''                 comment '字典名称',
+    id           bigint(20) NOT NULL COMMENT '字典ID',
+    parent_id    bigint(20)   DEFAULT 0 COMMENT '父字典ID（0为字典类型节点）',
+    dict_name    varchar(100) DEFAULT '' COMMENT '字典名称（类型节点）',
   dict_type        varchar(100)    default ''                 comment '字典类型',
-  status           char(1)         default '0'                comment '状态（0正常 1停用）',
-  create_by        varchar(64)     default ''                 comment '创建者',
-  create_time      datetime                                   comment '创建时间',
-  update_by        varchar(64)     default ''                 comment '更新者',
-  update_time      datetime                                   comment '更新时间',
-  remark           varchar(500)    default null               comment '备注',
-  primary key (dict_id),
-  unique (dict_type)
-) engine=innodb auto_increment=100 comment = '字典类型表';
-
-insert into sys_dict_type values(1,  '用户性别', 'sys_user_sex',        '0', 'admin', sysdate(), '', null, '用户性别列表');
-insert into sys_dict_type values(2,  '菜单状态', 'sys_show_hide',       '0', 'admin', sysdate(), '', null, '菜单状态列表');
-insert into sys_dict_type values(3,  '系统开关', 'sys_normal_disable',  '0', 'admin', sysdate(), '', null, '系统开关列表');
-insert into sys_dict_type values(4,  '任务状态', 'sys_job_status',      '0', 'admin', sysdate(), '', null, '任务状态列表');
-insert into sys_dict_type values(5,  '任务分组', 'sys_job_group',       '0', 'admin', sysdate(), '', null, '任务分组列表');
-insert into sys_dict_type values(6,  '系统是否', 'sys_yes_no',          '0', 'admin', sysdate(), '', null, '系统是否列表');
-insert into sys_dict_type values(7,  '通知类型', 'sys_notice_type',     '0', 'admin', sysdate(), '', null, '通知类型列表');
-insert into sys_dict_type values(8,  '通知状态', 'sys_notice_status',   '0', 'admin', sysdate(), '', null, '通知状态列表');
-insert into sys_dict_type values(9,  '操作类型', 'sys_oper_type',       '0', 'admin', sysdate(), '', null, '操作类型列表');
-insert into sys_dict_type values(10, '系统状态', 'sys_common_status',   '0', 'admin', sysdate(), '', null, '登录状态列表');
-
-
--- ----------------------------
--- 12、字典数据表
--- ----------------------------
-drop table if exists sys_dict_data;
-create table sys_dict_data
-(
-  dict_code        bigint(20)      not null auto_increment    comment '字典编码',
+    dict_label   varchar(100) DEFAULT '' COMMENT '字典标签（数据节点）',
+    dict_value   varchar(100) DEFAULT '' COMMENT '字典键值（数据节点，类型节点为空串）',
   dict_sort        int(4)          default 0                  comment '字典排序',
-  dict_label       varchar(100)    default ''                 comment '字典标签',
-  dict_value       varchar(100)    default ''                 comment '字典键值',
-  dict_type        varchar(100)    default ''                 comment '字典类型',
   css_class        varchar(100)    default null               comment '样式属性（其他样式扩展）',
   list_class       varchar(100)    default null               comment '表格回显样式',
   is_default       char(1)         default 'N'                comment '是否默认（Y是 N否）',
   status           char(1)         default '0'                comment '状态（0正常 1停用）',
-  create_by        varchar(64)     default ''                 comment '创建者',
-  create_time      datetime                                   comment '创建时间',
-  update_by        varchar(64)     default ''                 comment '更新者',
-  update_time      datetime                                   comment '更新时间',
   remark           varchar(500)    default null               comment '备注',
-  primary key (dict_code),
-  unique key uk_dict_type_value (dict_type, dict_value)
-) engine=innodb auto_increment=100 comment = '字典数据表';
+    deleted      tinyint(1)   DEFAULT 0 COMMENT '是否删除（0否 1是）',
+    created_by   varchar(64)  DEFAULT '' COMMENT '创建人',
+    created_time datetime COMMENT '创建时间',
+    updated_by   varchar(64)  DEFAULT '' COMMENT '更新人',
+    updated_time datetime COMMENT '更新时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_dict_type_value (dict_type, dict_value),
+    KEY idx_sys_dict_parent_id (parent_id)
+) ENGINE = innodb COMMENT = '字典表';
 
-insert into sys_dict_data values(1,  1,  '男',       '0',       'sys_user_sex',        '',   '',        'Y', '0', 'admin', sysdate(), '', null, '性别男');
-insert into sys_dict_data values(2,  2,  '女',       '1',       'sys_user_sex',        '',   '',        'N', '0', 'admin', sysdate(), '', null, '性别女');
-insert into sys_dict_data values(3,  3,  '未知',     '2',       'sys_user_sex',        '',   '',        'N', '0', 'admin', sysdate(), '', null, '性别未知');
-insert into sys_dict_data values(4,  1,  '显示',     '0',       'sys_show_hide',       '',   'primary', 'Y', '0', 'admin', sysdate(), '', null, '显示菜单');
-insert into sys_dict_data values(5,  2,  '隐藏',     '1',       'sys_show_hide',       '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '隐藏菜单');
-insert into sys_dict_data values(6,  1,  '正常',     '0',       'sys_normal_disable',  '',   'primary', 'Y', '0', 'admin', sysdate(), '', null, '正常状态');
-insert into sys_dict_data values(7,  2,  '停用',     '1',       'sys_normal_disable',  '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '停用状态');
-insert into sys_dict_data values(8,  1,  '正常',     '0',       'sys_job_status',      '',   'primary', 'Y', '0', 'admin', sysdate(), '', null, '正常状态');
-insert into sys_dict_data values(9,  2,  '暂停',     '1',       'sys_job_status',      '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '停用状态');
-insert into sys_dict_data values(10, 1,  '默认',     'DEFAULT', 'sys_job_group',       '',   '',        'Y', '0', 'admin', sysdate(), '', null, '默认分组');
-insert into sys_dict_data values(11, 2,  '系统',     'SYSTEM',  'sys_job_group',       '',   '',        'N', '0', 'admin', sysdate(), '', null, '系统分组');
-insert into sys_dict_data values(12, 1,  '是',       'Y',       'sys_yes_no',          '',   'primary', 'Y', '0', 'admin', sysdate(), '', null, '系统默认是');
-insert into sys_dict_data values(13, 2,  '否',       'N',       'sys_yes_no',          '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '系统默认否');
-insert into sys_dict_data values(14, 1,  '通知',     '1',       'sys_notice_type',     '',   'warning', 'Y', '0', 'admin', sysdate(), '', null, '通知');
-insert into sys_dict_data values(15, 2,  '公告',     '2',       'sys_notice_type',     '',   'success', 'N', '0', 'admin', sysdate(), '', null, '公告');
-insert into sys_dict_data values(16, 1,  '正常',     '0',       'sys_notice_status',   '',   'primary', 'Y', '0', 'admin', sysdate(), '', null, '正常状态');
-insert into sys_dict_data values(17, 2,  '关闭',     '1',       'sys_notice_status',   '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '关闭状态');
-insert into sys_dict_data values(18, 99, '其他',     '0',       'sys_oper_type',       '',   'info',    'N', '0', 'admin', sysdate(), '', null, '其他操作');
-insert into sys_dict_data values(19, 1,  '新增',     '1',       'sys_oper_type',       '',   'info',    'N', '0', 'admin', sysdate(), '', null, '新增操作');
-insert into sys_dict_data values(20, 2,  '修改',     '2',       'sys_oper_type',       '',   'info',    'N', '0', 'admin', sysdate(), '', null, '修改操作');
-insert into sys_dict_data values(21, 3,  '删除',     '3',       'sys_oper_type',       '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '删除操作');
-insert into sys_dict_data values(22, 4,  '授权',     '4',       'sys_oper_type',       '',   'primary', 'N', '0', 'admin', sysdate(), '', null, '授权操作');
-insert into sys_dict_data values(23, 5,  '导出',     '5',       'sys_oper_type',       '',   'warning', 'N', '0', 'admin', sysdate(), '', null, '导出操作');
-insert into sys_dict_data values(24, 6,  '导入',     '6',       'sys_oper_type',       '',   'warning', 'N', '0', 'admin', sysdate(), '', null, '导入操作');
-insert into sys_dict_data values(25, 7,  '强退',     '7',       'sys_oper_type',       '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '强退操作');
-insert into sys_dict_data values(26, 8,  '生成代码', '8',       'sys_oper_type',       '',   'warning', 'N', '0', 'admin', sysdate(), '', null, '生成操作');
-insert into sys_dict_data values(27, 9,  '清空数据', '9',       'sys_oper_type',       '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '清空操作');
-insert into sys_dict_data values(28, 1,  '成功',     '0',       'sys_common_status',   '',   'primary', 'N', '0', 'admin', sysdate(), '', null, '正常状态');
-insert into sys_dict_data values(29, 2,  '失败',     '1',       'sys_common_status',   '',   'danger',  'N', '0', 'admin', sysdate(), '', null, '停用状态');
+-- 初始化-字典类型节点
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (1, 0, '用户性别', 'sys_user_sex', '', '0', '用户性别列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (2, 0, '菜单状态', 'sys_show_hide', '', '0', '菜单状态列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (3, 0, '系统开关', 'sys_normal_disable', '', '0', '系统开关列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (4, 0, '任务状态', 'sys_job_status', '', '0', '任务状态列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (5, 0, '任务分组', 'sys_job_group', '', '0', '任务分组列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (6, 0, '系统是否', 'sys_yes_no', '', '0', '系统是否列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (7, 0, '通知类型', 'sys_notice_type', '', '0', '通知类型列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (8, 0, '通知状态', 'sys_notice_status', '', '0', '通知状态列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (9, 0, '操作类型', 'sys_oper_type', '', '0', '操作类型列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_name, dict_type, dict_value, status, remark, created_by, created_time)
+VALUES (10, 0, '系统状态', 'sys_common_status', '', '0', '登录状态列表', 'admin', SYSDATE());
+
+-- 初始化-字典数据节点
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (100, 1, 'sys_user_sex', '男', '0', 1, '', '', 'Y', '0', '性别男', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (101, 1, 'sys_user_sex', '女', '1', 2, '', '', 'N', '0', '性别女', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (102, 1, 'sys_user_sex', '未知', '2', 3, '', '', 'N', '0', '性别未知', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (103, 2, 'sys_show_hide', '显示', '0', 1, '', 'primary', 'Y', '0', '显示菜单', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (104, 2, 'sys_show_hide', '隐藏', '1', 2, '', 'danger', 'N', '0', '隐藏菜单', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (105, 3, 'sys_normal_disable', '正常', '0', 1, '', 'primary', 'Y', '0', '正常状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (106, 3, 'sys_normal_disable', '停用', '1', 2, '', 'danger', 'N', '0', '停用状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (107, 4, 'sys_job_status', '正常', '0', 1, '', 'primary', 'Y', '0', '正常状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (108, 4, 'sys_job_status', '暂停', '1', 2, '', 'danger', 'N', '0', '停用状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (109, 5, 'sys_job_group', '默认', 'DEFAULT', 1, '', '', 'Y', '0', '默认分组', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (110, 5, 'sys_job_group', '系统', 'SYSTEM', 2, '', '', 'N', '0', '系统分组', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (111, 6, 'sys_yes_no', '是', 'Y', 1, '', 'primary', 'Y', '0', '系统默认是', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (112, 6, 'sys_yes_no', '否', 'N', 2, '', 'danger', 'N', '0', '系统默认否', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (113, 7, 'sys_notice_type', '通知', '1', 1, '', 'warning', 'Y', '0', '通知', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (114, 7, 'sys_notice_type', '公告', '2', 2, '', 'success', 'N', '0', '公告', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (115, 8, 'sys_notice_status', '正常', '0', 1, '', 'primary', 'Y', '0', '正常状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (116, 8, 'sys_notice_status', '关闭', '1', 2, '', 'danger', 'N', '0', '关闭状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (117, 9, 'sys_oper_type', '其他', '0', 99, '', 'info', 'N', '0', '其他操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (118, 9, 'sys_oper_type', '新增', '1', 1, '', 'info', 'N', '0', '新增操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (119, 9, 'sys_oper_type', '修改', '2', 2, '', 'info', 'N', '0', '修改操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (120, 9, 'sys_oper_type', '删除', '3', 3, '', 'danger', 'N', '0', '删除操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (121, 9, 'sys_oper_type', '授权', '4', 4, '', 'primary', 'N', '0', '授权操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (122, 9, 'sys_oper_type', '导出', '5', 5, '', 'warning', 'N', '0', '导出操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (123, 9, 'sys_oper_type', '导入', '6', 6, '', 'warning', 'N', '0', '导入操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (124, 9, 'sys_oper_type', '强退', '7', 7, '', 'danger', 'N', '0', '强退操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (125, 9, 'sys_oper_type', '生成代码', '8', 8, '', 'warning', 'N', '0', '生成操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (126, 9, 'sys_oper_type', '清空数据', '9', 9, '', 'danger', 'N', '0', '清空操作', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (127, 10, 'sys_common_status', '成功', '0', 1, '', 'primary', 'N', '0', '正常状态', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, parent_id, dict_type, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)
+VALUES (128, 10, 'sys_common_status', '失败', '1', 2, '', 'danger', 'N', '0', '停用状态', 'admin', SYSDATE());
 
 
 -- ----------------------------
