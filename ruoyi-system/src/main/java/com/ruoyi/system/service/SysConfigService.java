@@ -25,6 +25,14 @@ public interface SysConfigService {
     Page<SysConfigVo> pageConfig(@Valid SysConfigQuery query);
 
     /**
+     * 查询配置列表（不分页，用于导出）
+     *
+     * @param query 配置查询参数
+     * @return 配置列表
+     */
+    List<SysConfigVo> listConfig(SysConfigQuery query);
+
+    /**
      * 查询配置信息
      *
      * @param configId 配置ID

@@ -56,6 +56,17 @@ public class SysConfigServiceImpl implements SysConfigService {
     }
 
     /**
+     * 查询配置列表（不分页，用于导出）
+     *
+     * @param query 配置查询参数
+     * @return 配置列表
+     */
+    @Override
+    public List<SysConfigVo> listConfig(SysConfigQuery query) {
+        return sysConfigConverter.toVo(sysConfigMapper.selectListByQuery(query));
+    }
+
+    /**
      * 查询配置信息
      *
      * @param configId 配置ID

@@ -7,6 +7,8 @@ import com.ruoyi.system.entity.SysConfig;
 import com.ruoyi.system.vo.SysConfigVo;
 import org.mapstruct.Mapper;
 
+import java.util.List;
+
 /**
  * 配置表 类型转换器
  *
@@ -20,5 +22,7 @@ public interface SysConfigConverter {
     SysConfig toEntity(SysConfigUpdateDto item);
 
     SysConfigVo toVo(SysConfig item);
+
+    List<SysConfigVo> toVo(List<SysConfig> items);
 
 }

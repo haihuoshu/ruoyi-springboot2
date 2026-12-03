@@ -49,9 +49,9 @@ public class SysConfigController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:config:export')")
     @PostMapping("/export")
     public void export(HttpServletResponse response, @RequestBody SysConfigQuery query) {
-        Page<SysConfigVo> page = configService.pageConfig(query);
+        List<SysConfigVo> list = configService.listConfig(query);
         ExcelUtil<SysConfigVo> util = new ExcelUtil<>(SysConfigVo.class);
-        util.exportExcel(response, page.getRecords(), "参数数据");
+        util.exportExcel(response, list, "参数数据");
     }
 
     @Operation(summary = "查询配置信息")
