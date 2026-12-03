@@ -2,7 +2,6 @@ package com.ruoyi.web.controller.system;
 
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.common.core.domain.entity.SysMenu;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginBody;
 import com.ruoyi.common.core.domain.model.LoginUser;
@@ -11,8 +10,8 @@ import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.web.service.TokenService;
-import com.ruoyi.system.service.ISysMenuService;
 import com.ruoyi.system.service.SysConfigService;
+import com.ruoyi.system.service.SysMenuService;
 import com.ruoyi.system.service.impl.SysLoginService;
 import com.ruoyi.system.service.impl.SysPermissionService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import java.util.Date;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,7 +35,7 @@ public class SysLoginController {
     private SysLoginService loginService;
 
     @Resource
-    private ISysMenuService menuService;
+    private SysMenuService menuService;
 
     @Resource
     private SysPermissionService permissionService;
@@ -99,8 +97,7 @@ public class SysLoginController {
     @GetMapping("getRouters")
     public AjaxResult getRouters() {
         Long userId = SecurityUtils.getUserId();
-        List<SysMenu> menus = menuService.selectMenuTreeByUserId(userId);
-        return AjaxResult.success(menuService.buildMenus(menus));
+        return AjaxResult.success(menuService.listRouters(userId));
     }
 
     // 获取用户密码自定义配置规则
