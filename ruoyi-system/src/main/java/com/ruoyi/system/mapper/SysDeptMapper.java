@@ -104,7 +104,7 @@ public interface SysDeptMapper extends BaseMapperPlus<SysDept> {
         QueryWrapper wrapper = QueryWrapper.create()
                 .from("sys_user")
                 .and("dept_id = " + deptId)
-                .and("del_flag = '0'");
+                .and("deleted = 0");
 
         return Db.selectCountByQuery(wrapper);
     }

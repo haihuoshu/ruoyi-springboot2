@@ -418,7 +418,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         if (Objects.isNull(currentUser) || currentUser.isAdmin()) {
             return StringUtils.EMPTY;
         }
-        return DataScopeAspect.buildDataScopeSql(currentUser, StringUtils.EMPTY, "d", "user_id", "id",
+        return DataScopeAspect.buildDataScopeSql(currentUser, StringUtils.EMPTY, "d", "id", "id",
                 PermissionContextHolder.getContext());
     }
 

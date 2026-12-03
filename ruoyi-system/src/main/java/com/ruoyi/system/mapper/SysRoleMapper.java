@@ -29,7 +29,7 @@ public interface SysRoleMapper extends BaseMapperPlus<SysRole> {
      */
     static String buildDataScopeCondition(String dataScope) {
         return "id in (select ur.role_id from sys_user_role ur"
-                + " left join sys_user u on u.user_id = ur.user_id"
+                + " left join sys_user u on u.id = ur.user_id"
                 + " left join sys_dept d on u.dept_id = d.id where " + dataScope + ")";
     }
 

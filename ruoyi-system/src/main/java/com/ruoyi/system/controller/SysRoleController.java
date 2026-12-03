@@ -4,18 +4,18 @@ import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
-import com.ruoyi.common.core.domain.entity.SysUser;
-import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.dto.*;
 import com.ruoyi.system.query.SysRoleQuery;
-import com.ruoyi.system.service.ISysUserService;
+import com.ruoyi.system.query.SysUserQuery;
 import com.ruoyi.system.service.SysRoleService;
+import com.ruoyi.system.service.SysUserService;
 import com.ruoyi.system.service.impl.SysPermissionService;
 import com.ruoyi.system.vo.SysRoleDeptTreeVo;
 import com.ruoyi.system.vo.SysRoleVo;
+import com.ruoyi.system.vo.SysUserVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,7 +48,7 @@ public class SysRoleController extends BaseController {
     private SysPermissionService permissionService;
 
     @Resource
-    private ISysUserService userService;
+    private SysUserService userService;
 
     @Operation(summary = "分页查询角色列表")
     @PreAuthorize("@ss.hasPermi('system:role:list')")
@@ -129,22 +129,20 @@ public class SysRoleController extends BaseController {
         return R.ok();
     }
 
-    @Operation(summary = "查询已分配用户角色列表")
+    @Operation(summary = "分页查询已分配用户角色列表")
     @PreAuthorize("@ss.hasPermi('system:role:list')")
     @PostMapping("/authUser/allocatedList")
-    public TableDataInfo allocatedList(@RequestBody SysUser user) {
-        startPage();
-        List<SysUser> list = userService.selectAllocatedList(user);
-        return getDataTable(list);
+    public R<List<SysUserVo>> allocatedList(@RequestBody @Valid SysUserQuery query) {
+        Page<SysUserVo> page = userService.pageAllocatedUser(query);
+        return R.ok(page.getRecords(), page.getTotalRow());
     }
 
-    @Operation(summary = "查询未分配用户角色列表")
+    @Operation(summary = "分页查询未分配用户角色列表")
     @PreAuthorize("@ss.hasPermi('system:role:list')")
     @PostMapping("/authUser/unallocatedList")
-    public TableDataInfo unallocatedList(@RequestBody SysUser user) {
-        startPage();
-        List<SysUser> list = userService.selectUnallocatedList(user);
-        return getDataTable(list);
+    public R<List<SysUserVo>> unallocatedList(@RequestBody @Valid SysUserQuery query) {
+        Page<SysUserVo> page = userService.pageUnallocatedUser(query);
+        return R.ok(page.getRecords(), page.getTotalRow());
     }
 
     @Operation(summary = "取消授权用户")

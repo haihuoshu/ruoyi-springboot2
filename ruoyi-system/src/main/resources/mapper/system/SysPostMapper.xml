@@ -17,8 +17,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select p.id
         from sys_post p
                  left join sys_user_post up on up.post_id = p.id
-	        left join sys_user u on u.user_id = up.user_id
-        where u.user_id = #{userId}
+                 left join sys_user u on u.id = up.user_id
+        where u.id = #{userId}
           and p.deleted = 0
 	</select>
 
@@ -26,7 +26,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         select p.id, p.post_name, p.post_code
 		from sys_post p
                  left join sys_user_post up on up.post_id = p.id
-			 left join sys_user u on u.user_id = up.user_id
+                 left join sys_user u on u.id = up.user_id
         where u.user_name = #{userName}
           and p.deleted = 0
 	</select>
