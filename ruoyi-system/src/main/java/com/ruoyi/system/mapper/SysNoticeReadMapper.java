@@ -1,7 +1,7 @@
 package com.ruoyi.system.mapper;
 
-import com.ruoyi.system.domain.SysNotice;
 import com.ruoyi.system.domain.SysNoticeRead;
+import com.ruoyi.system.vo.SysNoticeVo;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -57,7 +57,7 @@ public interface SysNoticeReadMapper
      * @param limit  最多返回条数
      * @return 带 isRead 标记的公告列表
      */
-    List<SysNotice> selectNoticeListWithReadStatus(@Param("userId") Long userId, @Param("limit") int limit);
+    List<SysNoticeVo> selectNoticeListWithReadStatus(@Param("userId") Long userId, @Param("limit") int limit);
 
     /**
      * 查询已阅读某公告的用户列表

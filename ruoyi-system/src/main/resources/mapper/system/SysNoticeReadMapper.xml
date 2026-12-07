@@ -19,7 +19,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <!-- 查询未读数量：正常状态公告 减去 当前用户已读数 -->
     <select id="selectUnreadCount" resultType="int">
         select count(*) from sys_notice n
-        where n.status = '0' and not exists (select 1 from sys_notice_read r where r.notice_id = n.notice_id and r.user_id = #{userId})
+        where n.status = '0'
+          and n.deleted = 0
+          and not exists (select 1 from sys_notice_read r where r.notice_id = n.id and r.user_id = #{userId})
     </select>
 
     <!-- 查询是否已读 -->
@@ -28,19 +30,20 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     </select>
 
     <!-- 查询带已读状态的公告列表（直接在SQL中限制条数） -->
-    <select id="selectNoticeListWithReadStatus" resultType="com.ruoyi.system.domain.SysNotice">
-        select n.notice_id                              as noticeId,
+    <select id="selectNoticeListWithReadStatus" resultType="com.ruoyi.system.vo.SysNoticeVo">
+        select n.id                                     as id,
                n.notice_title                           as noticeTitle,
                n.notice_type                            as noticeType,
                n.status,
-               n.create_by                              as createBy,
-               n.create_time                            as createTime,
+               n.created_by                             as createdBy,
+               n.created_time                           as createdTime,
                IF(r.notice_id IS NOT NULL, TRUE, FALSE) as isRead
         from sys_notice n
                  left join sys_notice_read r
-                           on r.notice_id = n.notice_id and r.user_id = #{userId}
+                           on r.notice_id = n.id and r.user_id = #{userId}
         where n.status = '0'
-        order by n.notice_id desc
+          and n.deleted = 0
+        order by n.id desc
         limit #{limit}
     </select>
 

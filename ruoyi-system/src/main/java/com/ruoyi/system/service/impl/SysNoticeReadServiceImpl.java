@@ -1,13 +1,14 @@
 package com.ruoyi.system.service.impl;
 
-import java.util.List;
-import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import com.ruoyi.system.domain.SysNotice;
 import com.ruoyi.system.domain.SysNoticeRead;
 import com.ruoyi.system.mapper.SysNoticeReadMapper;
 import com.ruoyi.system.service.ISysNoticeReadService;
+import com.ruoyi.system.vo.SysNoticeVo;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * 公告已读记录 服务层实现
@@ -45,7 +46,7 @@ public class SysNoticeReadServiceImpl implements ISysNoticeReadService
      * 查询公告列表并标记当前用户已读状态
      */
     @Override
-    public List<SysNotice> selectNoticeListWithReadStatus(Long userId, int limit)
+    public List<SysNoticeVo> selectNoticeListWithReadStatus(Long userId, int limit)
     {
         return noticeReadMapper.selectNoticeListWithReadStatus(userId, limit);
     }

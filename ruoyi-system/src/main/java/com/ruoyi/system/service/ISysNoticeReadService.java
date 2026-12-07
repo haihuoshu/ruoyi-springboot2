@@ -1,8 +1,9 @@
 package com.ruoyi.system.service;
 
+import com.ruoyi.system.vo.SysNoticeVo;
+
 import java.util.List;
 import java.util.Map;
-import com.ruoyi.system.domain.SysNotice;
 
 /**
  * 公告已读记录 服务层
@@ -17,7 +18,7 @@ public interface ISysNoticeReadService
      * @param noticeId 公告ID
      * @param userId   用户ID
      */
-    public void markRead(Long noticeId, Long userId);
+    void markRead(Long noticeId, Long userId);
 
     /**
      * 查询某用户未读公告数量
@@ -25,7 +26,7 @@ public interface ISysNoticeReadService
      * @param userId 用户ID
      * @return 未读数量
      */
-    public int selectUnreadCount(Long userId);
+    int selectUnreadCount(Long userId);
 
     /**
      * 查询公告列表并标记当前用户已读状态（用于首页展示）
@@ -34,7 +35,7 @@ public interface ISysNoticeReadService
      * @param limit  最多返回条数
      * @return 带 isRead 标记的公告列表
      */
-    public List<SysNotice> selectNoticeListWithReadStatus(Long userId, int limit);
+    List<SysNoticeVo> selectNoticeListWithReadStatus(Long userId, int limit);
 
     /**
      * 批量标记已读
@@ -42,7 +43,7 @@ public interface ISysNoticeReadService
      * @param userId    用户ID
      * @param noticeIds 公告ID数组
      */
-    public void markReadBatch(Long userId, Long[] noticeIds);
+    void markReadBatch(Long userId, Long[] noticeIds);
 
     /**
      * 查询已阅读某公告的用户列表
@@ -51,12 +52,12 @@ public interface ISysNoticeReadService
      * @param searchValue 搜索值
      * @return 已读用户列表
      */
-    public List<Map<String, Object>> selectReadUsersByNoticeId(Long noticeId, String searchValue);
+    List<Map<String, Object>> selectReadUsersByNoticeId(Long noticeId, String searchValue);
 
     /**
      * 删除公告时清理对应已读记录
      *
      * @param noticeIds 公告ID数组
      */
-    public void deleteByNoticeIds(Long[] noticeIds);
+    void deleteByNoticeIds(Long[] noticeIds);
 }

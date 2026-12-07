@@ -1,63 +1,47 @@
 package com.ruoyi.system.mapper;
 
-import com.ruoyi.system.domain.SysNotice;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.system.entity.SysNotice;
+import com.ruoyi.system.query.SysNoticeQuery;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
-import java.util.List;
-
 /**
- * 通知公告表 数据层
+ * 通知公告表 数据访问层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysNoticeMapper
-{
-    /**
-     * 查询公告信息
-     *
-     * @param noticeId 公告ID
-     * @return 公告信息
-     */
-    SysNotice selectNoticeById(Long noticeId);
+public interface SysNoticeMapper extends BaseMapperPlus<SysNotice> {
 
     /**
-     * 查询公告列表
+     * 构建公告列表查询条件
      *
-     * @param notice 公告信息
-     * @return 公告集合
+     * @param query 公告查询参数
+     * @return 查询条件
      */
-    List<SysNotice> selectNoticeList(SysNotice notice);
+    static QueryWrapper buildQueryWrapper(SysNoticeQuery query) {
+        return QueryWrapper.create()
+                .and(SysNotice::getNoticeTitle).like(query.getNoticeTitle(), StringUtils::isNotBlank)
+                .and(SysNotice::getNoticeType).eq(query.getNoticeType(), StringUtils::isNotBlank)
+                .and(SysNotice::getCreatedBy).like(query.getCreatedBy(), StringUtils::isNotBlank)
+                .orderBy(SysNotice::getId).desc();
+    }
 
     /**
-     * 新增公告
+     * 根据查询参数分页查询公告列表
      *
-     * @param notice 公告信息
-     * @return 结果
+     * @param query 公告查询参数
+     * @return 公告分页对象
      */
-    int insertNotice(SysNotice notice);
+    default Page<SysNotice> selectPageByQuery(SysNoticeQuery query) {
+        Long pageNumber = ObjectUtils.defaultIfNull(query.getPageNumber(), 1L);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
 
-    /**
-     * 修改公告
-     *
-     * @param notice 公告信息
-     * @return 结果
-     */
-    int updateNotice(SysNotice notice);
+        return paginate(pageNumber, pageSize, buildQueryWrapper(query));
+    }
 
-    /**
-     * 批量删除公告
-     *
-     * @param noticeId 公告ID
-     * @return 结果
-     */
-    int deleteNoticeById(Long noticeId);
-
-    /**
-     * 批量删除公告信息
-     *
-     * @param noticeIds 需要删除的公告ID
-     * @return 结果
-     */
-    int deleteNoticeByIds(Long[] noticeIds);
 }
