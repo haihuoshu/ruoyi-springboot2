@@ -1,70 +1,69 @@
 package com.ruoyi.quartz.mapper;
 
-import com.ruoyi.quartz.domain.SysJob;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.quartz.entity.SysJob;
+import com.ruoyi.quartz.query.SysJobQuery;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
 /**
- * 调度任务信息 数据层
+ * 定时任务调度表 数据访问层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysJobMapper
-{
-    /**
-     * 查询调度任务日志集合
-     *
-     * @param job 调度信息
-     * @return 操作日志集合
-     */
-    List<SysJob> selectJobList(SysJob job);
+public interface SysJobMapper extends BaseMapperPlus<SysJob> {
 
     /**
-     * 查询所有调度任务
+     * 构建定时任务查询条件
      *
-     * @return 调度任务列表
+     * @param query 定时任务查询参数
+     * @return 查询条件
      */
-    List<SysJob> selectJobAll();
+    static QueryWrapper buildQueryWrapper(SysJobQuery query) {
+        return QueryWrapper.create()
+                .and(SysJob::getJobName).like(query.getJobName(), StringUtils::isNotBlank)
+                .and(SysJob::getJobGroup).eq(query.getJobGroup(), StringUtils::isNotBlank)
+                .and(SysJob::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
+                .and(SysJob::getInvokeTarget).like(query.getInvokeTarget(), StringUtils::isNotBlank)
+                .orderBy(SysJob::getId).asc();
+    }
 
     /**
-     * 通过调度ID查询调度任务信息
+     * 根据查询参数分页查询定时任务
      *
-     * @param jobId 调度ID
-     * @return 角色对象信息
+     * @param query 定时任务查询参数
+     * @return 定时任务分页对象
      */
-    SysJob selectJobById(Long jobId);
+    default Page<SysJob> selectPageByQuery(SysJobQuery query) {
+        Long pageNumber = ObjectUtils.defaultIfNull(query.getPageNumber(), 1L);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+
+        return paginate(pageNumber, pageSize, buildQueryWrapper(query));
+    }
 
     /**
-     * 通过调度ID删除调度任务信息
+     * 根据查询参数查询定时任务列表（不分页，用于导出）
      *
-     * @param jobId 调度ID
-     * @return 结果
+     * @param query 定时任务查询参数
+     * @return 定时任务列表
      */
-    int deleteJobById(Long jobId);
+    default List<SysJob> selectListByQuery(SysJobQuery query) {
+        return selectListByQuery(buildQueryWrapper(query));
+    }
 
     /**
-     * 批量删除调度任务信息
+     * 查询所有定时任务（用于启动时初始化调度器）
      *
-     * @param ids 需要删除的数据ID
-     * @return 结果
+     * @return 定时任务列表
      */
-    int deleteJobByIds(Long[] ids);
+    default List<SysJob> selectJobAll() {
+        return selectListByQuery(QueryWrapper.create());
+    }
 
-    /**
-     * 修改调度任务信息
-     *
-     * @param job 调度任务信息
-     * @return 结果
-     */
-    int updateJob(SysJob job);
-
-    /**
-     * 新增调度任务信息
-     *
-     * @param job 调度任务信息
-     * @return 结果
-     */
-    int insertJob(SysJob job);
 }

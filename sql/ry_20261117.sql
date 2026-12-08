@@ -718,25 +718,29 @@ create table sys_logininfor (
 -- ----------------------------
 drop table if exists sys_job;
 create table sys_job (
-  job_id              bigint(20)    not null auto_increment    comment '任务ID',
-  job_name            varchar(64)   default ''                 comment '任务名称',
-  job_group           varchar(64)   default 'DEFAULT'          comment '任务组名',
-  invoke_target       varchar(500)  not null                   comment '调用目标字符串',
-  cron_expression     varchar(255)  default ''                 comment 'cron执行表达式',
-  misfire_policy      varchar(20)   default '3'                comment '计划执行错误策略（1立即执行 2执行一次 3放弃执行）',
-  concurrent          char(1)       default '1'                comment '是否并发执行（0允许 1禁止）',
-  status              char(1)       default '0'                comment '状态（0正常 1暂停）',
-  create_by           varchar(64)   default ''                 comment '创建者',
-  create_time         datetime                                 comment '创建时间',
-  update_by           varchar(64)   default ''                 comment '更新者',
-  update_time         datetime                                 comment '更新时间',
-  remark              varchar(500)  default ''                 comment '备注信息',
-  primary key (job_id, job_name, job_group)
-) engine=innodb auto_increment=100 comment = '定时任务调度表';
+                         id              bigint(20)   NOT NULL COMMENT '任务ID',
+                         job_name        varchar(64)  DEFAULT '' COMMENT '任务名称',
+                         job_group       varchar(64)  DEFAULT 'DEFAULT' COMMENT '任务组名',
+                         invoke_target   varchar(500) NOT NULL COMMENT '调用目标字符串',
+                         cron_expression varchar(255) DEFAULT '' COMMENT 'cron执行表达式',
+                         misfire_policy  varchar(20)  DEFAULT '3' COMMENT '计划执行错误策略（1立即执行 2执行一次 3放弃执行）',
+                         concurrent      char(1)      DEFAULT '1' COMMENT '是否并发执行（0允许 1禁止）',
+                         status          char(1)      DEFAULT '0' COMMENT '状态（0正常 1暂停）',
+                         deleted         tinyint(1)   DEFAULT 0 COMMENT '是否删除（0否 1是）',
+                         created_by      varchar(64)  DEFAULT '' COMMENT '创建人',
+                         created_time    datetime COMMENT '创建时间',
+                         updated_by      varchar(64)  DEFAULT '' COMMENT '更新人',
+                         updated_time    datetime COMMENT '更新时间',
+                         remark          varchar(500) DEFAULT NULL COMMENT '备注',
+                         PRIMARY KEY (id)
+) ENGINE = innodb COMMENT = '定时任务调度表';
 
-insert into sys_job values(1, '系统默认（无参）', 'DEFAULT', 'ryTask.ryNoParams',        '0/10 * * * * ?', '3', '1', '1', 'admin', sysdate(), '', null, '');
-insert into sys_job values(2, '系统默认（有参）', 'DEFAULT', 'ryTask.ryParams(\'ry\')',  '0/15 * * * * ?', '3', '1', '1', 'admin', sysdate(), '', null, '');
-insert into sys_job values(3, '系统默认（多参）', 'DEFAULT', 'ryTask.ryMultipleParams(\'ry\', true, 2000L, 316.50D, 100)',  '0/20 * * * * ?', '3', '1', '1', 'admin', sysdate(), '', null, '');
+INSERT INTO sys_job (id, job_name, job_group, invoke_target, cron_expression, misfire_policy, concurrent, status, created_by, created_time, updated_by, updated_time, remark)
+VALUES (1, '系统默认（无参）', 'DEFAULT', 'ryTask.ryNoParams', '0/10 * * * * ?', '3', '1', '1', 'admin', SYSDATE(), '', NULL, '');
+INSERT INTO sys_job (id, job_name, job_group, invoke_target, cron_expression, misfire_policy, concurrent, status, created_by, created_time, updated_by, updated_time, remark)
+VALUES (2, '系统默认（有参）', 'DEFAULT', 'ryTask.ryParams(\'ry\')', '0/15 * * * * ?', '3', '1', '1', 'admin', SYSDATE(), '', NULL, '');
+INSERT INTO sys_job (id, job_name, job_group, invoke_target, cron_expression, misfire_policy, concurrent, status, created_by, created_time, updated_by, updated_time, remark)
+VALUES (3, '系统默认（多参）', 'DEFAULT', 'ryTask.ryMultipleParams(\'ry\', true, 2000L, 316.50D, 100)', '0/20 * * * * ?', '3', '1', '1', 'admin', SYSDATE(), '', NULL, '');
 
 
 -- ----------------------------
@@ -744,17 +748,17 @@ insert into sys_job values(3, '系统默认（多参）', 'DEFAULT', 'ryTask.ryM
 -- ----------------------------
 drop table if exists sys_job_log;
 create table sys_job_log (
-  job_log_id          bigint(20)     not null auto_increment    comment '任务日志ID',
-  job_name            varchar(64)    not null                   comment '任务名称',
-  job_group           varchar(64)    not null                   comment '任务组名',
-  invoke_target       varchar(500)   not null                   comment '调用目标字符串',
-  job_message         varchar(500)                              comment '日志信息',
-  status              char(1)        default '0'                comment '执行状态（0正常 1失败）',
-  exception_info      varchar(2000)  default ''                 comment '异常信息',
-  start_time          datetime                                  comment '执行开始时间',
-  end_time            datetime                                  comment '执行结束时间',
-  create_time         datetime                                  comment '创建时间',
-  primary key (job_log_id)
+                             id             bigint(20)   NOT NULL COMMENT '任务日志ID',
+                             job_name       varchar(64)  NOT NULL COMMENT '任务名称',
+                             job_group      varchar(64)  NOT NULL COMMENT '任务组名',
+                             invoke_target  varchar(500) NOT NULL COMMENT '调用目标字符串',
+                             job_message    varchar(500) COMMENT '日志信息',
+                             status         char(1)       DEFAULT '0' COMMENT '执行状态（0正常 1失败）',
+                             exception_info varchar(2000) DEFAULT '' COMMENT '异常信息',
+                             start_time     datetime COMMENT '执行开始时间',
+                             end_time       datetime COMMENT '执行结束时间',
+                             create_time    datetime COMMENT '创建时间',
+                             PRIMARY KEY (id)
 ) engine=innodb comment = '定时任务调度日志表';
 
 

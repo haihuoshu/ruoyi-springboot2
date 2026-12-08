@@ -1,67 +1,71 @@
 package com.ruoyi.quartz.mapper;
 
-import com.ruoyi.quartz.domain.SysJobLog;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.row.Db;
+import com.ruoyi.common.utils.DateUtils;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.quartz.entity.SysJobLog;
+import com.ruoyi.quartz.query.SysJobLogQuery;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
 /**
- * 调度任务日志信息 数据层
+ * 定时任务调度日志表 数据访问层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysJobLogMapper
-{
-    /**
-     * 获取quartz调度器日志的计划任务
-     *
-     * @param jobLog 调度日志信息
-     * @return 调度任务日志集合
-     */
-    List<SysJobLog> selectJobLogList(SysJobLog jobLog);
+public interface SysJobLogMapper extends BaseMapperPlus<SysJobLog> {
 
     /**
-     * 查询所有调度任务日志
+     * 构建调度日志查询条件
      *
-     * @return 调度任务日志列表
+     * @param query 调度日志查询参数
+     * @return 查询条件
      */
-    List<SysJobLog> selectJobLogAll();
+    static QueryWrapper buildQueryWrapper(SysJobLogQuery query) {
+        return QueryWrapper.create()
+                .and(SysJobLog::getJobName).like(query.getJobName(), StringUtils::isNotBlank)
+                .and(SysJobLog::getJobGroup).eq(query.getJobGroup(), StringUtils::isNotBlank)
+                .and(SysJobLog::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
+                .and(SysJobLog::getInvokeTarget).like(query.getInvokeTarget(), StringUtils::isNotBlank)
+                .and(SysJobLog::getCreateTime).ge(DateUtils.startOfDay(query.getStartDate()))
+                .and(SysJobLog::getCreateTime).le(DateUtils.endOfDay(query.getEndDate()))
+                .orderBy(SysJobLog::getId).desc();
+    }
 
     /**
-     * 通过调度任务日志ID查询调度信息
+     * 根据查询参数分页查询调度日志
      *
-     * @param jobLogId 调度任务日志ID
-     * @return 调度任务日志对象信息
+     * @param query 调度日志查询参数
+     * @return 调度日志分页对象
      */
-    SysJobLog selectJobLogById(Long jobLogId);
+    default Page<SysJobLog> selectPageByQuery(SysJobLogQuery query) {
+        Long pageNumber = ObjectUtils.defaultIfNull(query.getPageNumber(), 1L);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+
+        return paginate(pageNumber, pageSize, buildQueryWrapper(query));
+    }
 
     /**
-     * 新增任务日志
+     * 根据查询参数查询调度日志列表（不分页，用于导出）
      *
-     * @param jobLog 调度日志信息
-     * @return 结果
+     * @param query 调度日志查询参数
+     * @return 调度日志列表
      */
-    int insertJobLog(SysJobLog jobLog);
+    default List<SysJobLog> selectListByQuery(SysJobLogQuery query) {
+        return selectListByQuery(buildQueryWrapper(query));
+    }
 
     /**
-     * 批量删除调度日志信息
-     *
-     * @param logIds 需要删除的数据ID
-     * @return 结果
+     * 清空调度日志
      */
-    int deleteJobLogByIds(Long[] logIds);
+    default void cleanJobLog() {
+        Db.updateBySql("truncate table sys_job_log");
+    }
 
-    /**
-     * 删除任务日志
-     *
-     * @param jobId 调度日志ID
-     * @return 结果
-     */
-    int deleteJobLogById(Long jobId);
-
-    /**
-     * 清空任务日志
-     */
-    void cleanJobLog();
 }

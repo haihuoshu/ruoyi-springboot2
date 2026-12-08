@@ -1,185 +1,113 @@
 package com.ruoyi.quartz.controller;
 
-import java.util.List;
-import javax.servlet.http.HttpServletResponse;
-import org.quartz.SchedulerException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
-import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.controller.BaseController;
-import com.ruoyi.common.core.domain.AjaxResult;
-import com.ruoyi.common.core.page.TableDataInfo;
+import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.exception.job.TaskException;
-import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.poi.ExcelUtil;
-import com.ruoyi.quartz.domain.SysJob;
-import com.ruoyi.quartz.service.ISysJobService;
-import com.ruoyi.quartz.util.CronUtils;
-import com.ruoyi.quartz.util.ScheduleUtils;
+import com.ruoyi.quartz.dto.SysJobCreateDto;
+import com.ruoyi.quartz.dto.SysJobRunDto;
+import com.ruoyi.quartz.dto.SysJobStatusDto;
+import com.ruoyi.quartz.dto.SysJobUpdateDto;
+import com.ruoyi.quartz.query.SysJobQuery;
+import com.ruoyi.quartz.service.SysJobService;
+import com.ruoyi.quartz.vo.SysJobVo;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.quartz.SchedulerException;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
+import java.util.List;
 
 /**
- * 调度任务信息操作处理
- * 
- * @author ruoyi
+ * 定时任务调度表 控制层
+ *
+ * @author haihuoshu
  */
+@Tag(name = "定时任务")
+@Validated
 @RestController
 @RequestMapping("/monitor/job")
-public class SysJobController extends BaseController
-{
-    @Autowired
-    private ISysJobService jobService;
+public class SysJobController extends BaseController {
 
-    /**
-     * 查询定时任务列表
-     */
+    @Resource
+    private SysJobService jobService;
+
+    @Operation(summary = "分页查询定时任务列表")
     @PreAuthorize("@ss.hasPermi('monitor:job:list')")
-    @GetMapping("/list")
-    public TableDataInfo list(SysJob sysJob)
-    {
-        startPage();
-        List<SysJob> list = jobService.selectJobList(sysJob);
-        return getDataTable(list);
+    @PostMapping("/page")
+    public R<List<SysJobVo>> page(@RequestBody @Valid SysJobQuery query) {
+        Page<SysJobVo> page = jobService.pageJob(query);
+        return R.ok(page.getRecords(), page.getTotalRow());
     }
 
-    /**
-     * 导出定时任务列表
-     */
-    @PreAuthorize("@ss.hasPermi('monitor:job:export')")
+    @Operation(summary = "导出定时任务列表")
     @Log(title = "定时任务", businessType = BusinessType.EXPORT)
+    @PreAuthorize("@ss.hasPermi('monitor:job:export')")
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysJob sysJob)
-    {
-        List<SysJob> list = jobService.selectJobList(sysJob);
-        ExcelUtil<SysJob> util = new ExcelUtil<SysJob>(SysJob.class);
+    public void export(HttpServletResponse response, @RequestBody SysJobQuery query) {
+        List<SysJobVo> list = jobService.listJob(query);
+        ExcelUtil<SysJobVo> util = new ExcelUtil<>(SysJobVo.class);
         util.exportExcel(response, list, "定时任务");
     }
 
-    /**
-     * 获取定时任务详细信息
-     */
+    @Operation(summary = "查询定时任务信息")
     @PreAuthorize("@ss.hasPermi('monitor:job:query')")
-    @GetMapping(value = "/{jobId}")
-    public AjaxResult getInfo(@PathVariable("jobId") Long jobId)
-    {
-        return success(jobService.selectJobById(jobId));
+    @PostMapping("/get/{jobId}")
+    public R<SysJobVo> get(@PathVariable Long jobId) {
+        return R.ok(jobService.getJob(jobId));
     }
 
-    /**
-     * 新增定时任务
-     */
-    @PreAuthorize("@ss.hasPermi('monitor:job:add')")
+    @Operation(summary = "新增定时任务")
     @Log(title = "定时任务", businessType = BusinessType.INSERT)
-    @PostMapping
-    public AjaxResult add(@RequestBody SysJob job) throws SchedulerException, TaskException
-    {
-        if (!CronUtils.isValid(job.getCronExpression()))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，Cron表达式不正确");
-        }
-        else if (StringUtils.containsIgnoreCase(job.getInvokeTarget(), Constants.LOOKUP_RMI))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，目标字符串不允许'rmi'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), new String[] { Constants.LOOKUP_LDAP, Constants.LOOKUP_LDAPS }))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，目标字符串不允许'ldap(s)'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), new String[] { Constants.HTTP, Constants.HTTPS }))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，目标字符串不允许'http(s)'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), Constants.JOB_ERROR_STR))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，目标字符串存在违规");
-        }
-        else if (!ScheduleUtils.whiteList(job.getInvokeTarget()))
-        {
-            return error("新增任务'" + job.getJobName() + "'失败，目标字符串不在白名单内");
-        }
-        job.setCreateBy(getUsername());
-        return toAjax(jobService.insertJob(job));
+    @PreAuthorize("@ss.hasPermi('monitor:job:add')")
+    @PostMapping("/create")
+    public R<Void> create(@RequestBody @Valid SysJobCreateDto dto) throws SchedulerException, TaskException {
+        jobService.createJob(dto);
+        return R.ok();
     }
 
-    /**
-     * 修改定时任务
-     */
+    @Operation(summary = "修改定时任务")
+    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPermi('monitor:job:edit')")
-    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
-    @PutMapping
-    public AjaxResult edit(@RequestBody SysJob job) throws SchedulerException, TaskException
-    {
-        if (!CronUtils.isValid(job.getCronExpression()))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，Cron表达式不正确");
-        }
-        else if (StringUtils.containsIgnoreCase(job.getInvokeTarget(), Constants.LOOKUP_RMI))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，目标字符串不允许'rmi'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), new String[] { Constants.LOOKUP_LDAP, Constants.LOOKUP_LDAPS }))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，目标字符串不允许'ldap(s)'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), new String[] { Constants.HTTP, Constants.HTTPS }))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，目标字符串不允许'http(s)'调用");
-        }
-        else if (StringUtils.containsAnyIgnoreCase(job.getInvokeTarget(), Constants.JOB_ERROR_STR))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，目标字符串存在违规");
-        }
-        else if (!ScheduleUtils.whiteList(job.getInvokeTarget()))
-        {
-            return error("修改任务'" + job.getJobName() + "'失败，目标字符串不在白名单内");
-        }
-        job.setUpdateBy(getUsername());
-        return toAjax(jobService.updateJob(job));
+    @PostMapping("/update")
+    public R<Void> update(@RequestBody @Valid SysJobUpdateDto dto) throws SchedulerException, TaskException {
+        jobService.updateJob(dto);
+        return R.ok();
     }
 
-    /**
-     * 定时任务状态修改
-     */
+    @Operation(summary = "修改定时任务状态")
+    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPermi('monitor:job:changeStatus')")
-    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
-    @PutMapping("/changeStatus")
-    public AjaxResult changeStatus(@RequestBody SysJob job) throws SchedulerException
-    {
-        SysJob newJob = jobService.selectJobById(job.getJobId());
-        newJob.setStatus(job.getStatus());
-        return toAjax(jobService.changeStatus(newJob));
+    @PostMapping("/changeStatus")
+    public R<Void> changeStatus(@RequestBody @Valid SysJobStatusDto dto) throws SchedulerException {
+        jobService.changeStatus(dto);
+        return R.ok();
     }
 
-    /**
-     * 定时任务立即执行一次
-     */
+    @Operation(summary = "立即执行一次定时任务")
+    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPermi('monitor:job:changeStatus')")
-    @Log(title = "定时任务", businessType = BusinessType.UPDATE)
-    @PutMapping("/run")
-    public AjaxResult run(@RequestBody SysJob job) throws SchedulerException
-    {
-        boolean result = jobService.run(job);
-        return result ? success() : error("任务不存在或已过期！");
+    @PostMapping("/run")
+    public R<Void> run(@RequestBody @Valid SysJobRunDto dto) throws SchedulerException {
+        boolean result = jobService.run(dto);
+        return result ? R.ok() : R.fail("任务不存在或已过期！");
     }
 
-    /**
-     * 删除定时任务
-     */
-    @PreAuthorize("@ss.hasPermi('monitor:job:remove')")
+    @Operation(summary = "删除定时任务")
     @Log(title = "定时任务", businessType = BusinessType.DELETE)
-    @DeleteMapping("/{jobIds}")
-    public AjaxResult remove(@PathVariable Long[] jobIds) throws SchedulerException
-    {
-        jobService.deleteJobByIds(jobIds);
-        return success();
+    @PreAuthorize("@ss.hasPermi('monitor:job:remove')")
+    @PostMapping("/delete/{jobIds}")
+    public R<Void> delete(@PathVariable List<Long> jobIds) throws SchedulerException {
+        jobService.deleteJob(jobIds);
+        return R.ok();
     }
+
 }
