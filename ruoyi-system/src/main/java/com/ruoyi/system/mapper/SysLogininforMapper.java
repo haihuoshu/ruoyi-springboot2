@@ -1,45 +1,70 @@
 package com.ruoyi.system.mapper;
 
-import com.ruoyi.system.domain.SysLogininfor;
+import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.row.Db;
+import com.ruoyi.common.utils.DateUtils;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.framework.mybatis.BaseMapperPlus;
+import com.ruoyi.system.entity.SysLogininfor;
+import com.ruoyi.system.query.SysLogininforQuery;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
 
 /**
- * 系统访问日志情况信息 数据层
+ * 系统访问记录表 数据访问层
  *
- * @author ruoyi
+ * @author haihuoshu
  */
 @Mapper
-public interface SysLogininforMapper
-{
-    /**
-     * 新增系统登录日志
-     *
-     * @param logininfor 访问日志对象
-     */
-    void insertLogininfor(SysLogininfor logininfor);
+public interface SysLogininforMapper extends BaseMapperPlus<SysLogininfor> {
 
     /**
-     * 查询系统登录日志集合
+     * 构建登录日志查询条件
      *
-     * @param logininfor 访问日志对象
-     * @return 登录记录集合
+     * @param query 登录日志查询参数
+     * @return 查询条件
      */
-    List<SysLogininfor> selectLogininforList(SysLogininfor logininfor);
+    static QueryWrapper buildQueryWrapper(SysLogininforQuery query) {
+        return QueryWrapper.create()
+                .and(SysLogininfor::getIpaddr).like(query.getIpaddr(), StringUtils::isNotBlank)
+                .and(SysLogininfor::getUserName).like(query.getUserName(), StringUtils::isNotBlank)
+                .and(SysLogininfor::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
+                .and(SysLogininfor::getLoginTime).ge(DateUtils.startOfDay(query.getStartDate()))
+                .and(SysLogininfor::getLoginTime).le(DateUtils.endOfDay(query.getEndDate()))
+                .orderBy(SysLogininfor::getId).desc();
+    }
 
     /**
-     * 批量删除系统登录日志
+     * 根据查询参数分页查询登录日志
      *
-     * @param infoIds 需要删除的登录日志ID
-     * @return 结果
+     * @param query 登录日志查询参数
+     * @return 登录日志分页对象
      */
-    int deleteLogininforByIds(Long[] infoIds);
+    default Page<SysLogininfor> selectPageByQuery(SysLogininforQuery query) {
+        Long pageNumber = ObjectUtils.defaultIfNull(query.getPageNumber(), 1L);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+
+        return paginate(pageNumber, pageSize, buildQueryWrapper(query));
+    }
 
     /**
-     * 清空系统登录日志
+     * 根据查询参数查询登录日志列表（不分页，用于导出）
      *
-     * @return 结果
+     * @param query 登录日志查询参数
+     * @return 登录日志列表
      */
-    int cleanLogininfor();
+    default List<SysLogininfor> selectListByQuery(SysLogininforQuery query) {
+        return selectListByQuery(buildQueryWrapper(query));
+    }
+
+    /**
+     * 清空登录日志
+     */
+    default void cleanLogininfor() {
+        Db.updateBySql("truncate table sys_logininfor");
+    }
+
 }
