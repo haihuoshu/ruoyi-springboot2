@@ -5,14 +5,16 @@ import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
-import com.ruoyi.common.core.page.TableDataInfo;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.system.dto.SysNoticeCreateDto;
 import com.ruoyi.system.dto.SysNoticeUpdateDto;
 import com.ruoyi.system.query.SysNoticeQuery;
-import com.ruoyi.system.service.ISysNoticeReadService;
+import com.ruoyi.system.query.SysNoticeReadUserQuery;
+import com.ruoyi.system.service.SysNoticeReadService;
 import com.ruoyi.system.service.SysNoticeService;
+import com.ruoyi.system.vo.SysNoticeReadUserVo;
+import com.ruoyi.system.vo.SysNoticeTopVo;
 import com.ruoyi.system.vo.SysNoticeVo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +24,8 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -38,7 +42,7 @@ public class SysNoticeController extends BaseController {
     @Resource
     private SysNoticeService noticeService;
     @Resource
-    private ISysNoticeReadService noticeReadService;
+    private SysNoticeReadService noticeReadService;
 
     @Operation(summary = "分页查询公告列表")
     @PreAuthorize("@ss.hasPermi('system:notice:list')")
@@ -86,14 +90,16 @@ public class SysNoticeController extends BaseController {
      * 首页顶部公告列表（返回全部正常公告，带当前用户已读标记，最多5条）
      */
     @Operation(summary = "首页顶部公告列表")
-    @GetMapping("/listTop")
-    public AjaxResult listTop() {
+    @PostMapping("/listTop")
+    public R<SysNoticeTopVo> listTop() {
         Long userId = getUserId();
-        List<SysNoticeVo> list = noticeReadService.selectNoticeListWithReadStatus(userId, 5);
+        List<SysNoticeVo> list = noticeReadService.listNoticeWithReadStatus(userId, 5);
         long unreadCount = list.stream().filter(n -> !Boolean.TRUE.equals(n.getIsRead())).count();
-        AjaxResult result = AjaxResult.success(list);
-        result.put("unreadCount", unreadCount);
-        return result;
+
+        SysNoticeTopVo vo = new SysNoticeTopVo();
+        vo.setList(list);
+        vo.setUnreadCount(unreadCount);
+        return R.ok(vo);
     }
 
     /**
@@ -115,7 +121,7 @@ public class SysNoticeController extends BaseController {
     public AjaxResult markReadAll(String ids) {
         Long userId = getUserId();
         Long[] noticeIds = Convert.toLongArray(ids);
-        noticeReadService.markReadBatch(userId, noticeIds);
+        noticeReadService.markReadBatch(userId, noticeIds == null ? Collections.emptyList() : Arrays.asList(noticeIds));
         return success();
     }
 
@@ -124,11 +130,10 @@ public class SysNoticeController extends BaseController {
      */
     @Operation(summary = "查询公告已读用户列表")
     @PreAuthorize("@ss.hasPermi('system:notice:list')")
-    @GetMapping("/readUsers/list")
-    public TableDataInfo readUsersList(Long noticeId, String searchValue) {
-        startPage();
-        List<?> list = noticeReadService.selectReadUsersByNoticeId(noticeId, searchValue);
-        return getDataTable(list);
+    @PostMapping("/readUsers/list")
+    public R<List<SysNoticeReadUserVo>> readUsersList(@RequestBody @Valid SysNoticeReadUserQuery query) {
+        Page<SysNoticeReadUserVo> page = noticeReadService.pageReadUsers(query);
+        return R.ok(page.getRecords(), page.getTotalRow());
     }
 
 }

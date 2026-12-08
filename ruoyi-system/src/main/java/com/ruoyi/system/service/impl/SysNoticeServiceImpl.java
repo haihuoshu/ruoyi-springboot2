@@ -10,7 +10,7 @@ import com.ruoyi.system.dto.SysNoticeUpdateDto;
 import com.ruoyi.system.entity.SysNotice;
 import com.ruoyi.system.mapper.SysNoticeMapper;
 import com.ruoyi.system.query.SysNoticeQuery;
-import com.ruoyi.system.service.ISysNoticeReadService;
+import com.ruoyi.system.service.SysNoticeReadService;
 import com.ruoyi.system.service.SysNoticeService;
 import com.ruoyi.system.vo.SysNoticeVo;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ public class SysNoticeServiceImpl implements SysNoticeService {
     @Resource
     private SysNoticeMapper sysNoticeMapper;
     @Resource
-    private ISysNoticeReadService sysNoticeReadService;
+    private SysNoticeReadService sysNoticeReadService;
 
     /**
      * 分页查询公告列表
@@ -94,7 +94,7 @@ public class SysNoticeServiceImpl implements SysNoticeService {
      */
     @Override
     public void deleteNotice(List<Long> noticeIds) {
-        sysNoticeReadService.deleteByNoticeIds(noticeIds.toArray(new Long[0]));
+        sysNoticeReadService.deleteByNoticeIds(noticeIds);
 
         sysNoticeMapper.deleteBatchByIds(noticeIds);
     }

@@ -6,6 +6,7 @@ import com.ruoyi.system.entity.SysUser;
 import com.ruoyi.system.query.SysUserQuery;
 import com.ruoyi.system.vo.SysUserAuthRoleVo;
 import com.ruoyi.system.vo.SysUserInfoVo;
+import com.ruoyi.system.vo.SysUserProfileVo;
 import com.ruoyi.system.vo.SysUserVo;
 
 import javax.validation.Valid;
@@ -124,6 +125,14 @@ public interface SysUserService {
      * @return 结果
      */
     String importUser(List<SysUserImportDto> userList, Boolean isUpdateSupport);
+
+    /**
+     * 查询个人信息（用户信息 + 角色组/岗位组）
+     *
+     * @param userId 用户ID
+     * @return 个人信息
+     */
+    SysUserProfileVo getUserProfile(Long userId);
 
     /**
      * 查询用户所属角色组

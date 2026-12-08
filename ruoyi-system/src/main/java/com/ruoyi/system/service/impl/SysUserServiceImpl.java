@@ -20,10 +20,7 @@ import com.ruoyi.system.entity.SysUser;
 import com.ruoyi.system.mapper.*;
 import com.ruoyi.system.query.SysUserQuery;
 import com.ruoyi.system.service.*;
-import com.ruoyi.system.vo.SysRoleVo;
-import com.ruoyi.system.vo.SysUserAuthRoleVo;
-import com.ruoyi.system.vo.SysUserInfoVo;
-import com.ruoyi.system.vo.SysUserVo;
+import com.ruoyi.system.vo.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.slf4j.Logger;
@@ -383,6 +380,26 @@ public class SysUserServiceImpl implements SysUserService {
             successMsg.insert(0, "恭喜您，数据已全部导入成功！共 " + successNum + " 条，数据如下：");
         }
         return successMsg.toString();
+    }
+
+    /**
+     * 查询个人信息（用户信息 + 角色组/岗位组）
+     *
+     * @param userId 用户ID
+     * @return 个人信息
+     */
+    @Override
+    public SysUserProfileVo getUserProfile(Long userId) {
+        com.ruoyi.common.core.domain.entity.SysUser user = this.getUserById(userId);
+        if (Objects.isNull(user)) {
+            throw new ServiceException("用户不存在");
+        }
+
+        SysUserProfileVo vo = new SysUserProfileVo();
+        vo.setUser(sysUserConverter.toVo(user));
+        vo.setRoleGroup(this.selectUserRoleGroup(user.getUserName()));
+        vo.setPostGroup(this.selectUserPostGroup(user.getUserName()));
+        return vo;
     }
 
     /**
