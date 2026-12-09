@@ -6,7 +6,6 @@ import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
-import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.converter.SysConfigConverter;
 import com.ruoyi.system.dto.SysConfigCreateDto;
 import com.ruoyi.system.dto.SysConfigUpdateDto;
@@ -16,12 +15,13 @@ import com.ruoyi.system.query.SysConfigQuery;
 import com.ruoyi.system.service.SysConfigService;
 import com.ruoyi.system.vo.SysConfigVo;
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.compress.utils.Lists;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -124,7 +124,7 @@ public class SysConfigServiceImpl implements SysConfigService {
 
         SysConfig entity = sysConfigConverter.toEntity(dto);
 
-        sysConfigMapper.insertOnDuplicateKeyUpdate(entity);
+        sysConfigMapper.insert(entity);
 
         redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
     }
@@ -188,7 +188,7 @@ public class SysConfigServiceImpl implements SysConfigService {
     public void deleteConfig(List<Long> configIds) {
         List<SysConfig> configList = sysConfigMapper.selectListByIds(configIds);
 
-        List<String> configKeys = Lists.newArrayList();
+        List<String> configKeys = new ArrayList<>();
 
         if (CollectionUtils.isNotEmpty(configList)) {
             configList.forEach(config -> {
