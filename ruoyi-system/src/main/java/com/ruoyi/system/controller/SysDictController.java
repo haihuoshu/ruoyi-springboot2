@@ -37,11 +37,19 @@ public class SysDictController extends BaseController {
     @Resource
     private SysDictService dictService;
 
-    @Operation(summary = "分页查询字典列表")
+    @Operation(summary = "分页查询字典数据列表（仅数据节点）")
     @PreAuthorize("@ss.hasPermi('system:dict:list')")
-    @PostMapping("/page")
-    public R<List<SysDictVo>> page(@RequestBody @Valid SysDictQuery query) {
+    @GetMapping("/page")
+    public R<List<SysDictVo>> page(@Valid SysDictQuery query) {
         Page<SysDictVo> page = dictService.pageDict(query);
+        return R.ok(page.getRecords(), page.getTotalRow());
+    }
+
+    @Operation(summary = "分页查询字典类别列表（仅类别节点）")
+    @PreAuthorize("@ss.hasPermi('system:dict:list')")
+    @GetMapping("/category/page")
+    public R<List<SysDictVo>> categoryPage(@Valid SysDictQuery query) {
+        Page<SysDictVo> page = dictService.pageDictCategory(query);
         return R.ok(page.getRecords(), page.getTotalRow());
     }
 

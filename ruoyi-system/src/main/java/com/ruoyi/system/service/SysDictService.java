@@ -18,18 +18,26 @@ import java.util.List;
 public interface SysDictService {
 
     /**
-     * 分页查询字典列表
+     * 分页查询字典数据列表（仅数据节点）
      *
      * @param query 字典查询参数
-     * @return 字典分页对象
+     * @return 字典数据分页对象
      */
     Page<SysDictVo> pageDict(@Valid SysDictQuery query);
 
     /**
-     * 查询字典列表（不分页，用于导出）
+     * 分页查询字典类别列表（仅类别节点）
      *
      * @param query 字典查询参数
-     * @return 字典列表
+     * @return 字典类别分页对象
+     */
+    Page<SysDictVo> pageDictCategory(@Valid SysDictQuery query);
+
+    /**
+     * 查询字典类别列表（不分页，用于导出）
+     *
+     * @param query 字典查询参数
+     * @return 字典类别列表
      */
     List<SysDictVo> listDict(SysDictQuery query);
 

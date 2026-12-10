@@ -12,6 +12,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 字典表 数据访问层
@@ -27,54 +28,106 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     Long CATEGORY_PARENT_ID = 0L;
 
     /**
-     * 构建字典列表查询条件
-     * <p>
-     * parentId 为空时查询字典类别节点，否则查询指定类别下的字典数据节点。
+     * 字典类别节点标记：类别节点的 dict_category 固定为该值，
+     * 数据节点的 dict_category 为所属类别的编码。
+     */
+    String CATEGORY_NODE_VALUE = "dict_category";
+
+    /**
+     * 构建字典列表通用查询条件（不含节点类型过滤）
      *
      * @param query 字典查询参数
      * @return 查询条件
      */
     static QueryWrapper buildQueryWrapper(SysDictQuery query) {
-        Long parentId = ObjectUtils.defaultIfNull(query.getParentId(), CATEGORY_PARENT_ID);
 
-        QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(parentId)
+        return QueryWrapper.create()
                 .and(SysDict::getDictName).like(query.getDictName(), StringUtils::isNotBlank)
                 .and(SysDict::getDictCategory).like(query.getDictCategory(), StringUtils::isNotBlank)
                 .and(SysDict::getDictLabel).like(query.getDictLabel(), StringUtils::isNotBlank)
+                .and(SysDict::getDictValue).like(query.getDictValue(), StringUtils::isNotBlank)
                 .and(SysDict::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
                 .and(SysDict::getCreatedTime).ge(DateUtils.startOfDay(query.getStartDate()))
                 .and(SysDict::getCreatedTime).le(DateUtils.endOfDay(query.getEndDate()));
+    }
 
-        if (ObjectUtils.notEqual(parentId, CATEGORY_PARENT_ID)) {
-            wrapper.orderBy(SysDict::getDictSort).asc();
-        } else {
-            wrapper.orderBy(SysDict::getCreatedTime).desc();
-        }
+    /**
+     * 构建字典数据节点查询条件（dict_category != 类别节点标记）
+     *
+     * @param query 字典查询参数
+     * @return 查询条件
+     */
+    static QueryWrapper buildDataQueryWrapper(SysDictQuery query) {
+
+        QueryWrapper wrapper = buildQueryWrapper(query)
+                .and(SysDict::getDictCategory).ne(CATEGORY_NODE_VALUE)
+                .and(SysDict::getParentId).eq(query.getParentId(), Objects::nonNull);
+
+        wrapper.orderBy(SysDict::getDictSort).asc()
+                .orderBy(SysDict::getId).asc();
         return wrapper;
     }
 
     /**
-     * 根据查询参数分页查询字典列表
+     * 构建字典类别节点查询条件（dict_category = 类别节点标记）
      *
      * @param query 字典查询参数
-     * @return 字典分页对象
+     * @return 查询条件
      */
-    default Page<SysDict> selectPageByQuery(SysDictQuery query) {
-        Long pageNumber = ObjectUtils.defaultIfNull(query.getPageNumber(), 1L);
-        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+    static QueryWrapper buildCategoryQueryWrapper(SysDictQuery query) {
 
-        return paginate(pageNumber, pageSize, buildQueryWrapper(query));
+        QueryWrapper wrapper = buildQueryWrapper(query)
+                .and(SysDict::getDictCategory).eq(CATEGORY_NODE_VALUE);
+
+        wrapper.orderBy(SysDict::getId).asc();
+        return wrapper;
     }
 
     /**
-     * 根据查询参数查询字典列表（不分页，用于导出）
+     * 解析分页页码：pageNum 优先，其次兼容旧参数 pageNumber，为空默认1
      *
      * @param query 字典查询参数
-     * @return 字典列表
+     * @return 页码
+     */
+    default Long resolvePageNumber(SysDictQuery query) {
+        return ObjectUtils.defaultIfNull(query.getPageNum(),
+                ObjectUtils.defaultIfNull(query.getPageNumber(), 1L));
+    }
+
+    /**
+     * 根据查询参数分页查询字典数据列表（仅数据节点）
+     *
+     * @param query 字典查询参数
+     * @return 字典数据分页对象
+     */
+    default Page<SysDict> selectPageByQuery(SysDictQuery query) {
+        Long pageNumber = resolvePageNumber(query);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+
+        return paginate(pageNumber, pageSize, buildDataQueryWrapper(query));
+    }
+
+    /**
+     * 根据查询参数分页查询字典类别列表（仅类别节点）
+     *
+     * @param query 字典查询参数
+     * @return 字典类别分页对象
+     */
+    default Page<SysDict> selectCategoryPageByQuery(SysDictQuery query) {
+        Long pageNumber = resolvePageNumber(query);
+        Long pageSize = ObjectUtils.defaultIfNull(query.getPageSize(), 10L);
+
+        return paginate(pageNumber, pageSize, buildCategoryQueryWrapper(query));
+    }
+
+    /**
+     * 根据查询参数查询字典类别列表（不分页，用于导出）
+     *
+     * @param query 字典查询参数
+     * @return 字典类别列表
      */
     default List<SysDict> selectListByQuery(SysDictQuery query) {
-        return selectListByQuery(buildQueryWrapper(query));
+        return selectListByQuery(buildCategoryQueryWrapper(query));
     }
 
     /**

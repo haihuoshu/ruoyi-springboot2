@@ -647,26 +647,17 @@ CREATE TABLE sys_dict
 ) ENGINE = innodb COMMENT = '字典表';
 
 -- 初始化-字典类别节点
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (1, 0, '用户性别', 'sys_user_sex', '', '0', '用户性别列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (2, 0, '菜单状态', 'sys_show_hide', '', '0', '菜单状态列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (3, 0, '系统开关', 'sys_normal_disable', '', '0', '系统开关列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (4, 0, '任务状态', 'sys_job_status', '', '0', '任务状态列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (5, 0, '任务分组', 'sys_job_group', '', '0', '任务分组列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (6, 0, '系统是否', 'sys_yes_no', '', '0', '系统是否列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (7, 0, '通知类型', 'sys_notice_type', '', '0', '通知类型列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (8, 0, '通知状态', 'sys_notice_status', '', '0', '通知状态列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (9, 0, '操作类型', 'sys_oper_type', '', '0', '操作类型列表', 'admin', SYSDATE());
-INSERT INTO sys_dict (id, parent_id, dict_name, dict_category, dict_value, status, remark, created_by, created_time)
-VALUES (10, 0, '系统状态', 'sys_common_status', '', '0', '登录状态列表', 'admin', SYSDATE());
+INSERT INTO sys_dict (id, dict_category, dict_label, dict_value, dict_sort, status, remark, created_by, created_time)
+VALUES (1, 'dict_category', '用户性别', 'sys_user_sex', 1, '0', '用户性别列表', 'admin', SYSDATE()),
+       (2, 'dict_category', '菜单状态', 'sys_show_hide', 2, '0', '菜单状态列表', 'admin', SYSDATE()),
+       (3, 'dict_category', '系统开关', 'sys_normal_disable', 3, '0', '系统开关列表', 'admin', SYSDATE()),
+       (4, 'dict_category', '任务状态', 'sys_job_status', 4, '0', '任务状态列表', 'admin', SYSDATE()),
+       (5, 'dict_category', '任务分组', 'sys_job_group', 5, '0', '任务分组列表', 'admin', SYSDATE()),
+       (6, 'dict_category', '系统是否', 'sys_yes_no', 6, '0', '系统是否列表', 'admin', SYSDATE()),
+       (7, 'dict_category', '通知类型', 'sys_notice_type', 7, '0', '通知类型列表', 'admin', SYSDATE()),
+       (8, 'dict_category', '通知状态', 'sys_notice_status', 8, '0', '通知状态列表', 'admin', SYSDATE()),
+       (9, 'dict_category', '操作类型', 'sys_oper_type', 9, '0', '操作类型列表', 'admin', SYSDATE()),
+       (10, 'dict_category', '系统状态', 'sys_common_status', 10, '0', '登录状态列表', 'admin', SYSDATE());
 
 -- 初始化-字典数据节点
 INSERT INTO sys_dict (id, parent_id, dict_category, dict_label, dict_value, dict_sort, css_class, list_class, is_default, status, remark, created_by, created_time)

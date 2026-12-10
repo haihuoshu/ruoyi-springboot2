@@ -53,10 +53,10 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 分页查询字典列表
+     * 分页查询字典数据列表（仅数据节点）
      *
      * @param query 字典查询参数
-     * @return 字典分页对象
+     * @return 字典数据分页对象
      */
     @Override
     public Page<SysDictVo> pageDict(SysDictQuery query) {
@@ -65,10 +65,22 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 查询字典列表（不分页，用于导出）
+     * 分页查询字典类别列表（仅类别节点）
      *
      * @param query 字典查询参数
-     * @return 字典列表
+     * @return 字典类别分页对象
+     */
+    @Override
+    public Page<SysDictVo> pageDictCategory(SysDictQuery query) {
+        return sysDictMapper.selectCategoryPageByQuery(query)
+                .map(sysDictConverter::toVo);
+    }
+
+    /**
+     * 查询字典类别列表（不分页，用于导出）
+     *
+     * @param query 字典查询参数
+     * @return 字典类别列表
      */
     @Override
     public List<SysDictVo> listDict(SysDictQuery query) {

@@ -11,7 +11,11 @@ import java.time.LocalDate;
 @Data
 public class SysDictQuery implements Serializable {
 
-    @Schema(description = "当前页码（为空默认1）", example = "1")
+    @Schema(description = "当前页码（与pageNumber等价，优先使用；为空默认1）", example = "1")
+    @Min(value = 1, message = "当前页码不能小于1")
+    private Long pageNum;
+
+    @Schema(description = "当前页码（兼容旧参数，pageNum优先；为空默认1）", example = "1")
     @Min(value = 1, message = "当前页码不能小于1")
     private Long pageNumber;
 
@@ -19,7 +23,7 @@ public class SysDictQuery implements Serializable {
     @Min(value = 1, message = "每页条数不能小于1")
     private Long pageSize;
 
-    @Schema(description = "父字典ID（为空或0查询字典类别，否则查询该类别下的字典数据）")
+    @Schema(description = "父字典ID（仅字典数据分页时生效：按父类别ID过滤；为空不限制）")
     private Long parentId;
 
     @Schema(description = "字典名称")
@@ -30,6 +34,9 @@ public class SysDictQuery implements Serializable {
 
     @Schema(description = "字典标签")
     private String dictLabel;
+
+    @Schema(description = "字典键值")
+    private String dictValue;
 
     @Schema(description = "状态（0正常 1停用）")
     private String status;
