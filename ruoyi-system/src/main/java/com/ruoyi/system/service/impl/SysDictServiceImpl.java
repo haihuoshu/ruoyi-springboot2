@@ -34,9 +34,9 @@ import java.util.stream.Collectors;
 public class SysDictServiceImpl implements SysDictService {
 
     /**
-     * 字典类型格式（小写字母开头，可含数字与下划线）
+     * 字典类别格式（小写字母开头，可含数字与下划线）
      */
-    private static final String DICT_TYPE_PATTERN = "^[a-z][a-z0-9_]*$";
+    private static final String DICT_CATEGORY_PATTERN = "^[a-z][a-z0-9_]*$";
 
     @Resource
     private SysDictConverter sysDictConverter;
@@ -90,33 +90,33 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 根据字典类型查询字典数据（优先读缓存）
+     * 根据字典类别查询字典数据（优先读缓存）
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      * @return 字典数据列表
      */
     @Override
-    public List<SysDictData> getDictDataByType(String dictType) {
-        List<SysDictData> dictDatas = DictUtils.getDictCache(dictType);
+    public List<SysDictData> getDictDataByCategory(String dictCategory) {
+        List<SysDictData> dictDatas = DictUtils.getDictCache(dictCategory);
         if (StringUtils.isNotEmpty(dictDatas)) {
             return dictDatas;
         }
 
-        dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByType(dictType));
+        dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(dictCategory));
         if (StringUtils.isNotEmpty(dictDatas)) {
-            DictUtils.setDictCache(dictType, dictDatas);
+            DictUtils.setDictCache(dictCategory, dictDatas);
         }
         return dictDatas;
     }
 
     /**
-     * 查询所有字典类型（用于选择框）
+     * 查询所有字典类别（用于选择框）
      *
-     * @return 字典类型列表
+     * @return 字典类别列表
      */
     @Override
-    public List<SysDictVo> listDictTypeAll() {
-        return sysDictMapper.selectTypeList().stream()
+    public List<SysDictVo> listDictCategoryAll() {
+        return sysDictMapper.selectCategoryList().stream()
                 .map(sysDictConverter::toVo)
                 .collect(Collectors.toList());
     }
@@ -128,21 +128,21 @@ public class SysDictServiceImpl implements SysDictService {
      */
     @Override
     public void createDict(SysDictCreateDto dto) {
-        if (this.isTypeNode(dto.getParentId())) {
-            this.createDictType(dto);
+        if (this.isCategoryNode(dto.getParentId())) {
+            this.createDictCategory(dto);
         } else {
             this.createDictData(dto);
         }
     }
 
     /**
-     * 新增字典类型节点
+     * 新增字典类别节点
      *
      * @param dto 字典信息
      */
-    private void createDictType(SysDictCreateDto dto) {
-        this.validateDictType(dto.getDictName(), dto.getDictType());
-        this.validateDictTypeUnique(null, dto.getDictType());
+    private void createDictCategory(SysDictCreateDto dto) {
+        this.validateDictCategory(dto.getDictName(), dto.getDictCategory());
+        this.validateDictCategoryUnique(null, dto.getDictCategory());
 
         SysDict entity = sysDictConverter.toEntity(dto);
         entity.setDictValue(StringUtils.EMPTY);
@@ -150,7 +150,7 @@ public class SysDictServiceImpl implements SysDictService {
 
         sysDictMapper.insertOnDuplicateKeyUpdate(entity);
 
-        DictUtils.setDictCache(entity.getDictType(), new ArrayList<>());
+        DictUtils.setDictCache(entity.getDictCategory(), new ArrayList<>());
     }
 
     /**
@@ -160,15 +160,15 @@ public class SysDictServiceImpl implements SysDictService {
      */
     private void createDictData(SysDictCreateDto dto) {
         SysDict parent = this.validateDictExists(dto.getParentId());
-        if (!this.isTypeNode(parent.getParentId())) {
-            throw new ServiceException("字典数据只能挂载在字典类型下");
+        if (!this.isCategoryNode(parent.getParentId())) {
+            throw new ServiceException("字典数据只能挂载在字典类别下");
         }
         this.validateDictData(dto.getDictLabel(), dto.getDictValue());
-        this.validateDictValueUnique(null, parent.getDictType(), dto.getDictValue());
+        this.validateDictValueUnique(null, parent.getDictCategory(), dto.getDictValue());
 
         SysDict entity = sysDictConverter.toEntity(dto);
         entity.setParentId(parent.getId());
-        entity.setDictType(parent.getDictType());
+        entity.setDictCategory(parent.getDictCategory());
         entity.setDictName(null);
         entity.setDictSort(ObjectUtils.defaultIfNull(entity.getDictSort(), 0L));
         entity.setIsDefault(StringUtils.defaultIfBlank(entity.getIsDefault(), "N"));
@@ -176,7 +176,7 @@ public class SysDictServiceImpl implements SysDictService {
 
         sysDictMapper.insertOnDuplicateKeyUpdate(entity);
 
-        this.reloadDictCache(parent.getDictType());
+        this.reloadDictCache(parent.getDictCategory());
     }
 
     /**
@@ -188,32 +188,32 @@ public class SysDictServiceImpl implements SysDictService {
     public void updateDict(SysDictUpdateDto dto) {
         SysDict dict = this.validateDictExists(dto.getId());
 
-        if (this.isTypeNode(dict.getParentId())) {
-            this.updateDictType(dict, dto);
+        if (this.isCategoryNode(dict.getParentId())) {
+            this.updateDictCategory(dict, dto);
         } else {
             this.updateDictData(dict, dto);
         }
     }
 
     /**
-     * 修改字典类型节点（类型变更时同步子节点并迁移缓存）
+     * 修改字典类别节点（类别变更时同步子节点并迁移缓存）
      *
-     * @param dict 原字典类型节点
+     * @param dict 原字典类别节点
      * @param dto  字典信息
      */
-    private void updateDictType(SysDict dict, SysDictUpdateDto dto) {
-        this.validateDictType(dto.getDictName(), dto.getDictType());
-        this.validateDictTypeUnique(dict.getId(), dto.getDictType());
+    private void updateDictCategory(SysDict dict, SysDictUpdateDto dto) {
+        this.validateDictCategory(dto.getDictName(), dto.getDictCategory());
+        this.validateDictCategoryUnique(dict.getId(), dto.getDictCategory());
 
-        if (ObjectUtils.notEqual(dict.getDictType(), dto.getDictType())) {
+        if (ObjectUtils.notEqual(dict.getDictCategory(), dto.getDictCategory())) {
             List<SysDict> children = sysDictMapper.selectChildByParentId(dict.getId());
             for (SysDict child : children) {
                 SysDict update = new SysDict();
                 update.setId(child.getId());
-                update.setDictType(dto.getDictType());
+                update.setDictCategory(dto.getDictCategory());
                 sysDictMapper.update(update);
             }
-            DictUtils.removeDictCache(dict.getDictType());
+            DictUtils.removeDictCache(dict.getDictCategory());
         }
 
         SysDict entity = sysDictConverter.toEntity(dto);
@@ -221,28 +221,28 @@ public class SysDictServiceImpl implements SysDictService {
 
         int row = sysDictMapper.update(entity);
         if (row > 0) {
-            this.reloadDictCache(entity.getDictType());
+            this.reloadDictCache(entity.getDictCategory());
         }
     }
 
     /**
-     * 修改字典数据节点（所属类型不可变更）
+     * 修改字典数据节点（所属类别不可变更）
      *
      * @param dict 原字典数据节点
      * @param dto  字典信息
      */
     private void updateDictData(SysDict dict, SysDictUpdateDto dto) {
         this.validateDictData(dto.getDictLabel(), dto.getDictValue());
-        this.validateDictValueUnique(dict.getId(), dict.getDictType(), dto.getDictValue());
+        this.validateDictValueUnique(dict.getId(), dict.getDictCategory(), dto.getDictValue());
 
         SysDict entity = sysDictConverter.toEntity(dto);
         entity.setParentId(dict.getParentId());
-        entity.setDictType(dict.getDictType());
+        entity.setDictCategory(dict.getDictCategory());
         entity.setDictName(null);
 
         int row = sysDictMapper.update(entity);
         if (row > 0) {
-            this.reloadDictCache(dict.getDictType());
+            this.reloadDictCache(dict.getDictCategory());
         }
     }
 
@@ -258,24 +258,24 @@ public class SysDictServiceImpl implements SysDictService {
             return;
         }
 
-        List<String> removedTypes = new ArrayList<>();
-        Set<String> reloadTypes = new LinkedHashSet<>();
+        List<String> removedCategories = new ArrayList<>();
+        Set<String> reloadCategories = new LinkedHashSet<>();
 
         for (SysDict dict : dictList) {
-            if (this.isTypeNode(dict.getParentId())) {
+            if (this.isCategoryNode(dict.getParentId())) {
                 if (sysDictMapper.countChildByParentId(dict.getId()) > 0) {
                     throw new ServiceException(String.format("字典【%1$s】已分配,不能删除", dict.getDictName()));
                 }
-                removedTypes.add(dict.getDictType());
+                removedCategories.add(dict.getDictCategory());
             } else {
-                reloadTypes.add(dict.getDictType());
+                reloadCategories.add(dict.getDictCategory());
             }
         }
 
         sysDictMapper.deleteBatchByIds(dictIds);
 
-        removedTypes.forEach(DictUtils::removeDictCache);
-        reloadTypes.forEach(this::reloadDictCache);
+        removedCategories.forEach(DictUtils::removeDictCache);
+        reloadCategories.forEach(this::reloadDictCache);
     }
 
     /**
@@ -288,11 +288,11 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 加载字典缓存数据（按类型分组、按排序升序）
+     * 加载字典缓存数据（按类别分组、按排序升序）
      */
     private void loadingDictCache() {
         Map<String, List<SysDict>> dictDataMap = sysDictMapper.selectAllDataList().stream()
-                .collect(Collectors.groupingBy(SysDict::getDictType));
+                .collect(Collectors.groupingBy(SysDict::getDictCategory));
 
         for (Map.Entry<String, List<SysDict>> entry : dictDataMap.entrySet()) {
             List<SysDictData> dictDatas = entry.getValue().stream()
@@ -304,23 +304,23 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 重新加载指定类型的字典缓存
+     * 重新加载指定类别的字典缓存
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      */
-    private void reloadDictCache(String dictType) {
-        List<SysDictData> dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByType(dictType));
-        DictUtils.setDictCache(dictType, dictDatas);
+    private void reloadDictCache(String dictCategory) {
+        List<SysDictData> dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(dictCategory));
+        DictUtils.setDictCache(dictCategory, dictDatas);
     }
 
     /**
-     * 判断是否字典类型节点
+     * 判断是否字典类别节点
      *
      * @param parentId 父字典ID
-     * @return true类型节点，false数据节点
+     * @return true为类别节点，false为数据节点
      */
-    private boolean isTypeNode(Long parentId) {
-        return Objects.equals(parentId, SysDictMapper.TYPE_PARENT_ID);
+    private boolean isCategoryNode(Long parentId) {
+        return Objects.equals(parentId, SysDictMapper.CATEGORY_PARENT_ID);
     }
 
     /**
@@ -338,20 +338,20 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 校验字典类型节点必填项与格式
+     * 校验字典类别节点必填项与格式
      *
-     * @param dictName 字典名称
-     * @param dictType 字典类型
+     * @param dictName     字典名称
+     * @param dictCategory 字典类别
      */
-    private void validateDictType(String dictName, String dictType) {
+    private void validateDictCategory(String dictName, String dictCategory) {
         if (StringUtils.isBlank(dictName)) {
             throw new ServiceException("字典名称不能为空");
         }
-        if (StringUtils.isBlank(dictType)) {
-            throw new ServiceException("字典类型不能为空");
+        if (StringUtils.isBlank(dictCategory)) {
+            throw new ServiceException("字典类别不能为空");
         }
-        if (!dictType.matches(DICT_TYPE_PATTERN)) {
-            throw new ServiceException("字典类型必须以字母开头，且只能为（小写字母，数字，下划线）");
+        if (!dictCategory.matches(DICT_CATEGORY_PATTERN)) {
+            throw new ServiceException("字典类别必须以字母开头，且只能为（小写字母，数字，下划线）");
         }
     }
 
@@ -371,29 +371,29 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 校验字典类型是否唯一
+     * 校验字典类别是否唯一
      *
-     * @param dictId   字典ID
-     * @param dictType 字典类型
+     * @param dictId       字典ID
+     * @param dictCategory 字典类别
      */
-    private void validateDictTypeUnique(Long dictId, String dictType) {
-        SysDict dict = sysDictMapper.selectTypeByDictType(dictType);
+    private void validateDictCategoryUnique(Long dictId, String dictCategory) {
+        SysDict dict = sysDictMapper.selectCategoryByDictCategory(dictCategory);
         if (Objects.nonNull(dict) && ObjectUtils.notEqual(dict.getId(), dictId)) {
-            throw new ServiceException("字典类型已存在");
+            throw new ServiceException("字典类别已存在");
         }
     }
 
     /**
-     * 校验字典键值在同类型内是否唯一
+     * 校验字典键值在同类别内是否唯一
      *
-     * @param dictId    字典ID
-     * @param dictType  字典类型
-     * @param dictValue 字典键值
+     * @param dictId       字典ID
+     * @param dictCategory 字典类别
+     * @param dictValue    字典键值
      */
-    private void validateDictValueUnique(Long dictId, String dictType, String dictValue) {
-        SysDict dict = sysDictMapper.selectDataByTypeAndValue(dictType, dictValue);
+    private void validateDictValueUnique(Long dictId, String dictCategory, String dictValue) {
+        SysDict dict = sysDictMapper.selectDataByCategoryAndValue(dictCategory, dictValue);
         if (Objects.nonNull(dict) && ObjectUtils.notEqual(dict.getId(), dictId)) {
-            throw new ServiceException("字典键值在该字典类型内已存在");
+            throw new ServiceException("字典键值在该字典类别内已存在");
         }
     }
 

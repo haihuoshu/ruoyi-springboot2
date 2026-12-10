@@ -22,31 +22,31 @@ import java.util.List;
 public interface SysDictMapper extends BaseMapperPlus<SysDict> {
 
     /**
-     * 字典类型节点的父ID
+     * 字典类别节点的父ID
      */
-    Long TYPE_PARENT_ID = 0L;
+    Long CATEGORY_PARENT_ID = 0L;
 
     /**
      * 构建字典列表查询条件
      * <p>
-     * parentId 为空时查询字典类型节点，否则查询指定类型下的字典数据节点。
+     * parentId 为空时查询字典类别节点，否则查询指定类别下的字典数据节点。
      *
      * @param query 字典查询参数
      * @return 查询条件
      */
     static QueryWrapper buildQueryWrapper(SysDictQuery query) {
-        Long parentId = ObjectUtils.defaultIfNull(query.getParentId(), TYPE_PARENT_ID);
+        Long parentId = ObjectUtils.defaultIfNull(query.getParentId(), CATEGORY_PARENT_ID);
 
         QueryWrapper wrapper = QueryWrapper.create()
                 .and(SysDict::getParentId).eq(parentId)
                 .and(SysDict::getDictName).like(query.getDictName(), StringUtils::isNotBlank)
-                .and(SysDict::getDictType).like(query.getDictType(), StringUtils::isNotBlank)
+                .and(SysDict::getDictCategory).like(query.getDictCategory(), StringUtils::isNotBlank)
                 .and(SysDict::getDictLabel).like(query.getDictLabel(), StringUtils::isNotBlank)
                 .and(SysDict::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
                 .and(SysDict::getCreatedTime).ge(DateUtils.startOfDay(query.getStartDate()))
                 .and(SysDict::getCreatedTime).le(DateUtils.endOfDay(query.getEndDate()));
 
-        if (ObjectUtils.notEqual(parentId, TYPE_PARENT_ID)) {
+        if (ObjectUtils.notEqual(parentId, CATEGORY_PARENT_ID)) {
             wrapper.orderBy(SysDict::getDictSort).asc();
         } else {
             wrapper.orderBy(SysDict::getCreatedTime).desc();
@@ -78,42 +78,42 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     }
 
     /**
-     * 查询所有字典类型节点
+     * 查询所有字典类别节点
      *
-     * @return 字典类型列表
+     * @return 字典类别列表
      */
-    default List<SysDict> selectTypeList() {
+    default List<SysDict> selectCategoryList() {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(TYPE_PARENT_ID)
+                .and(SysDict::getParentId).eq(CATEGORY_PARENT_ID)
                 .orderBy(SysDict::getId).asc();
 
         return selectListByQuery(wrapper);
     }
 
     /**
-     * 根据字典类型查询类型节点
+     * 根据字典类别查询类别节点
      *
-     * @param dictType 字典类型
-     * @return 字典类型节点
+     * @param dictCategory 字典类别
+     * @return 字典类别节点
      */
-    default SysDict selectTypeByDictType(String dictType) {
+    default SysDict selectCategoryByDictCategory(String dictCategory) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(TYPE_PARENT_ID)
-                .and(SysDict::getDictType).eq(dictType);
+                .and(SysDict::getParentId).eq(CATEGORY_PARENT_ID)
+                .and(SysDict::getDictCategory).eq(dictCategory);
 
         return selectOneByQuery(wrapper);
     }
 
     /**
-     * 根据字典类型查询正常状态的字典数据（按排序升序）
+     * 根据字典类别查询正常状态的字典数据（按排序升序）
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      * @return 字典数据列表
      */
-    default List<SysDict> selectDataListByType(String dictType) {
+    default List<SysDict> selectDataListByCategory(String dictCategory) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(TYPE_PARENT_ID)
-                .and(SysDict::getDictType).eq(dictType)
+                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
+                .and(SysDict::getDictCategory).eq(dictCategory)
                 .and(SysDict::getStatus).eq(UserConstants.DICT_NORMAL)
                 .orderBy(SysDict::getDictSort).asc();
 
@@ -127,7 +127,7 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
      */
     default List<SysDict> selectAllDataList() {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(TYPE_PARENT_ID)
+                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
                 .and(SysDict::getStatus).eq(UserConstants.DICT_NORMAL)
                 .orderBy(SysDict::getDictSort).asc();
 
@@ -135,16 +135,16 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     }
 
     /**
-     * 根据字典类型和字典键值查询字典数据
+     * 根据字典类别和字典键值查询字典数据
      *
-     * @param dictType  字典类型
+     * @param dictCategory  字典类别
      * @param dictValue 字典键值
      * @return 字典数据节点
      */
-    default SysDict selectDataByTypeAndValue(String dictType, String dictValue) {
+    default SysDict selectDataByCategoryAndValue(String dictCategory, String dictValue) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(TYPE_PARENT_ID)
-                .and(SysDict::getDictType).eq(dictType)
+                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
+                .and(SysDict::getDictCategory).eq(dictCategory)
                 .and(SysDict::getDictValue).eq(dictValue);
 
         return selectOneByQuery(wrapper);

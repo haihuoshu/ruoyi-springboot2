@@ -19,14 +19,14 @@ public class SysDictQuery implements Serializable {
     @Min(value = 1, message = "每页条数不能小于1")
     private Long pageSize;
 
-    @Schema(description = "父字典ID（为空或0查询字典类型，否则查询该类型下的字典数据）")
+    @Schema(description = "父字典ID（为空或0查询字典类别，否则查询该类别下的字典数据）")
     private Long parentId;
 
     @Schema(description = "字典名称")
     private String dictName;
 
-    @Schema(description = "字典类型")
-    private String dictType;
+    @Schema(description = "字典类别")
+    private String dictCategory;
 
     @Schema(description = "字典标签")
     private String dictLabel;

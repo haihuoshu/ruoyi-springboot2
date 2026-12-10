@@ -11,17 +11,17 @@ import java.io.Serializable;
 @Data
 public class SysDictCreateDto implements Serializable {
 
-    @Schema(description = "父字典ID（0为字典类型节点，否则为字典数据节点）")
+    @Schema(description = "父字典ID（0为字典类别节点，否则为字典数据节点）")
     @NotNull(message = "父字典ID不能为空")
     private Long parentId;
 
-    @Schema(description = "字典名称（类型节点必填）")
+    @Schema(description = "字典名称（类别节点必填）")
     @Size(max = 100, message = "字典名称不能超过100个字符")
     private String dictName;
 
-    @Schema(description = "字典类型（类型节点必填，小写字母开头，可含数字与下划线）")
-    @Size(max = 100, message = "字典类型不能超过100个字符")
-    private String dictType;
+    @Schema(description = "字典类别（类别节点必填，小写字母开头，可含数字与下划线）")
+    @Size(max = 100, message = "字典类别不能超过100个字符")
+    private String dictCategory;
 
     @Schema(description = "字典标签（数据节点必填）")
     @Size(max = 100, message = "字典标签不能超过100个字符")

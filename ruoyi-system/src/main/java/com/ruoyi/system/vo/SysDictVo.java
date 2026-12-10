@@ -14,16 +14,16 @@ public class SysDictVo implements Serializable {
     @Schema(description = "字典ID")
     private String id;
 
-    @Schema(description = "父字典ID（0为字典类型节点）")
+    @Schema(description = "父字典ID（0为字典类别节点）")
     private String parentId;
 
     @Schema(description = "字典名称")
     @Excel(name = "字典名称")
     private String dictName;
 
-    @Schema(description = "字典类型")
-    @Excel(name = "字典类型")
-    private String dictType;
+    @Schema(description = "字典类别")
+    @Excel(name = "字典类别")
+    private String dictCategory;
 
     @Schema(description = "状态（0正常 1停用）")
     @Excel(name = "状态", readConverterExp = "0=正常,1=停用")

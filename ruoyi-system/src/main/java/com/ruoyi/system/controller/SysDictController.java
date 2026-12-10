@@ -45,14 +45,14 @@ public class SysDictController extends BaseController {
         return R.ok(page.getRecords(), page.getTotalRow());
     }
 
-    @Operation(summary = "导出字典类型列表")
+    @Operation(summary = "导出字典类别列表")
     @Log(title = "字典管理", businessType = BusinessType.EXPORT)
     @PreAuthorize("@ss.hasPermi('system:dict:export')")
     @PostMapping("/export")
     public void export(HttpServletResponse response, @RequestBody SysDictQuery query) {
         List<SysDictVo> list = dictService.listDict(query);
         ExcelUtil<SysDictVo> util = new ExcelUtil<>(SysDictVo.class);
-        util.exportExcel(response, list, "字典类型");
+        util.exportExcel(response, list, "字典类别");
     }
 
     @Operation(summary = "查询字典信息")
@@ -62,16 +62,16 @@ public class SysDictController extends BaseController {
         return R.ok(dictService.getDict(dictId));
     }
 
-    @Operation(summary = "根据字典类型查询字典数据")
-    @PostMapping(value = "/data/{dictType}")
-    public R<List<SysDictData>> data(@PathVariable String dictType) {
-        return R.ok(dictService.getDictDataByType(dictType));
+    @Operation(summary = "根据字典类别查询字典数据")
+    @PostMapping(value = "/data/{dictCategory}")
+    public R<List<SysDictData>> data(@PathVariable String dictCategory) {
+        return R.ok(dictService.getDictDataByCategory(dictCategory));
     }
 
-    @Operation(summary = "获取字典类型选择框列表")
+    @Operation(summary = "获取字典类别选择框列表")
     @PostMapping("/optionselect")
     public R<List<SysDictVo>> optionselect() {
-        return R.ok(dictService.listDictTypeAll());
+        return R.ok(dictService.listDictCategoryAll());
     }
 
     @Operation(summary = "新增字典")

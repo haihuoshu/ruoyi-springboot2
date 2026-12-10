@@ -1,18 +1,19 @@
 package com.ruoyi.common.utils;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import com.alibaba.fastjson2.JSONArray;
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.utils.spring.SpringUtils;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * 字典工具类
- * 
+ *
  * @author ruoyi
  */
 public class DictUtils
@@ -24,7 +25,7 @@ public class DictUtils
 
     /**
      * 设置字典缓存
-     * 
+     *
      * @param key 参数键
      * @param dictDatas 字典数据列表
      */
@@ -35,7 +36,7 @@ public class DictUtils
 
     /**
      * 获取字典缓存
-     * 
+     *
      * @param key 参数键
      * @return dictDatas 字典数据列表
      */
@@ -50,48 +51,48 @@ public class DictUtils
     }
 
     /**
-     * 根据字典类型和字典值获取字典标签
-     * 
-     * @param dictType 字典类型
+     * 根据字典类别和字典值获取字典标签
+     *
+     * @param dictCategory 字典类别
      * @param dictValue 字典值
      * @return 字典标签
      */
-    public static String getDictLabel(String dictType, String dictValue)
+    public static String getDictLabel(String dictCategory, String dictValue)
     {
         if (StringUtils.isEmpty(dictValue))
         {
             return StringUtils.EMPTY;
         }
-        return getDictLabel(dictType, dictValue, SEPARATOR);
+        return getDictLabel(dictCategory, dictValue, SEPARATOR);
     }
 
     /**
-     * 根据字典类型和字典标签获取字典值
-     * 
-     * @param dictType 字典类型
+     * 根据字典类别和字典标签获取字典值
+     *
+     * @param dictCategory 字典类别
      * @param dictLabel 字典标签
      * @return 字典值
      */
-    public static String getDictValue(String dictType, String dictLabel)
+    public static String getDictValue(String dictCategory, String dictLabel)
     {
         if (StringUtils.isEmpty(dictLabel))
         {
             return StringUtils.EMPTY;
         }
-        return getDictValue(dictType, dictLabel, SEPARATOR);
+        return getDictValue(dictCategory, dictLabel, SEPARATOR);
     }
 
     /**
-     * 根据字典类型和字典值获取字典标签
-     * 
-     * @param dictType 字典类型
+     * 根据字典类别和字典值获取字典标签
+     *
+     * @param dictCategory 字典类别
      * @param dictValue 字典值
      * @param separator 分隔符
      * @return 字典标签
      */
-    public static String getDictLabel(String dictType, String dictValue, String separator)
+    public static String getDictLabel(String dictCategory, String dictValue, String separator)
     {
-        List<SysDictData> datas = getDictCache(dictType);
+        List<SysDictData> datas = getDictCache(dictCategory);
         if (StringUtils.isNull(datas) || StringUtils.isEmpty(dictValue))
         {
             return StringUtils.EMPTY;
@@ -113,16 +114,16 @@ public class DictUtils
     }
 
     /**
-     * 根据字典类型和字典标签获取字典值
-     * 
-     * @param dictType 字典类型
+     * 根据字典类别和字典标签获取字典值
+     *
+     * @param dictCategory 字典类别
      * @param dictLabel 字典标签
      * @param separator 分隔符
      * @return 字典值
      */
-    public static String getDictValue(String dictType, String dictLabel, String separator)
+    public static String getDictValue(String dictCategory, String dictLabel, String separator)
     {
-        List<SysDictData> datas = getDictCache(dictType);
+        List<SysDictData> datas = getDictCache(dictCategory);
         if (StringUtils.isNull(datas) || StringUtils.isEmpty(dictLabel))
         {
             return StringUtils.EMPTY;
@@ -144,15 +145,15 @@ public class DictUtils
     }
 
     /**
-     * 根据字典类型获取字典所有值
+     * 根据字典类别获取字典所有值
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      * @return 字典值
      */
-    public static String getDictValues(String dictType)
+    public static String getDictValues(String dictCategory)
     {
         StringBuilder propertyString = new StringBuilder();
-        List<SysDictData> datas = getDictCache(dictType);
+        List<SysDictData> datas = getDictCache(dictCategory);
         if (StringUtils.isNull(datas))
         {
             return StringUtils.EMPTY;
@@ -165,15 +166,15 @@ public class DictUtils
     }
 
     /**
-     * 根据字典类型获取字典所有标签
+     * 根据字典类别获取字典所有标签
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      * @return 字典值
      */
-    public static String getDictLabels(String dictType)
+    public static String getDictLabels(String dictCategory)
     {
         StringBuilder propertyString = new StringBuilder();
-        List<SysDictData> datas = getDictCache(dictType);
+        List<SysDictData> datas = getDictCache(dictCategory);
         if (StringUtils.isNull(datas))
         {
             return StringUtils.EMPTY;
@@ -187,7 +188,7 @@ public class DictUtils
 
     /**
      * 删除指定字典缓存
-     * 
+     *
      * @param key 字典键
      */
     public static void removeDictCache(String key)
@@ -206,7 +207,7 @@ public class DictUtils
 
     /**
      * 设置cache key
-     * 
+     *
      * @param configKey 参数键
      * @return 缓存键key
      */

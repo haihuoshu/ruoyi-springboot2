@@ -6,9 +6,9 @@ import com.ruoyi.framework.mybatis.UpdateOnDuplicate;
 import lombok.Data;
 
 /**
- * 字典表（类型与数据合并）
+ * 字典表（类别与数据合并）
  * <p>
- * 树形结构：parentId 为 0 的是字典类型节点，子节点为字典数据。
+ * 树形结构：parentId 为 0 的是字典类别节点，子节点为字典数据。
  *
  * @author haihuoshu
  */
@@ -17,26 +17,26 @@ import lombok.Data;
 public class SysDict extends BaseEntity {
 
     /**
-     * 父字典ID（0为字典类型节点）
+     * 父字典ID（0为字典类别节点）
      */
     @UpdateOnDuplicate
     private Long parentId;
     /**
-     * 字典名称（类型节点）
+     * 字典名称（类别节点）
      */
     @UpdateOnDuplicate
     private String dictName;
     /**
-     * 字典类型
+     * 字典类别
      */
-    private String dictType;
+    private String dictCategory;
     /**
      * 字典标签（数据节点）
      */
     @UpdateOnDuplicate
     private String dictLabel;
     /**
-     * 字典键值（数据节点，类型节点为空串）
+     * 字典键值（数据节点，类别节点为空串）
      */
     private String dictValue;
     /**

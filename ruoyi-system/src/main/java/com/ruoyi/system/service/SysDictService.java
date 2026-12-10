@@ -42,19 +42,19 @@ public interface SysDictService {
     SysDictVo getDict(Long dictId);
 
     /**
-     * 根据字典类型查询字典数据（优先读缓存）
+     * 根据字典类别查询字典数据（优先读缓存）
      *
-     * @param dictType 字典类型
+     * @param dictCategory 字典类别
      * @return 字典数据列表
      */
-    List<SysDictData> getDictDataByType(String dictType);
+    List<SysDictData> getDictDataByCategory(String dictCategory);
 
     /**
-     * 查询所有字典类型（用于选择框）
+     * 查询所有字典类别（用于选择框）
      *
-     * @return 字典类型列表
+     * @return 字典类别列表
      */
-    List<SysDictVo> listDictTypeAll();
+    List<SysDictVo> listDictCategoryAll();
 
     /**
      * 新增字典

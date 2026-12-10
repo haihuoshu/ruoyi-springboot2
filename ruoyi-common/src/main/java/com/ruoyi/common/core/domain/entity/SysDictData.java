@@ -40,9 +40,11 @@ public class SysDictData extends BaseEntity
     @Excel(name = "字典键值")
     private String dictValue;
 
-    /** 字典类型 */
-    @Excel(name = "字典类型")
-    private String dictType;
+    /**
+     * 字典类别
+     */
+    @Excel(name = "字典类别")
+    private String dictCategory;
 
     /** 样式属性（其他样式扩展） */
     private String cssClass;
@@ -75,11 +77,10 @@ public class SysDictData extends BaseEntity
         return dictValue;
     }
 
-    @NotBlank(message = "字典类型不能为空")
-    @Size(max = 100, message = "字典类型长度不能超过100个字符")
-    public String getDictType()
-    {
-        return dictType;
+    @NotBlank(message = "字典类别不能为空")
+    @Size(max = 100, message = "字典类别长度不能超过100个字符")
+    public String getDictCategory() {
+        return dictCategory;
     }
 
     @Size(max = 100, message = "样式属性长度不能超过100个字符")
@@ -100,7 +101,7 @@ public class SysDictData extends BaseEntity
             .append("dictSort", getDictSort())
             .append("dictLabel", getDictLabel())
             .append("dictValue", getDictValue())
-            .append("dictType", getDictType())
+                .append("dictCategory", getDictCategory())
             .append("cssClass", getCssClass())
             .append("listClass", getListClass())
             .append("isDefault", getIsDefault())
