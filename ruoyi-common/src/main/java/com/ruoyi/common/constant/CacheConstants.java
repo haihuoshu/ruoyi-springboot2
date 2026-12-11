@@ -28,6 +28,16 @@ public class CacheConstants
     public static final String SYS_DICT_KEY = "sys_dict:";
 
     /**
+     * 字典管理缓存名称（Spring Cache，key 前缀为 sys_dict::）
+     */
+    public static final String SYS_DICT_CACHE_NAME = "sys_dict";
+
+    /**
+     * 参数管理缓存名称（Spring Cache，key 前缀为 sys_config::）
+     */
+    public static final String SYS_CONFIG_CACHE_NAME = "sys_config";
+
+    /**
      * 防重提交 redis key
      */
     public static final String REPEAT_SUBMIT_KEY = "repeat_submit:";

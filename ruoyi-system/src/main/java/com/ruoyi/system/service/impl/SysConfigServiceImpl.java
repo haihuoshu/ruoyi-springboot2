@@ -3,9 +3,10 @@ package com.ruoyi.system.service.impl;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
-import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.utils.CacheEventUtils;
+import com.ruoyi.common.utils.CacheUtils;
 import com.ruoyi.system.converter.SysConfigConverter;
 import com.ruoyi.system.dto.SysConfigCreateDto;
 import com.ruoyi.system.dto.SysConfigUpdateDto;
@@ -17,12 +18,12 @@ import com.ruoyi.system.vo.SysConfigVo;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,13 +36,15 @@ import java.util.Objects;
 @Service
 public class SysConfigServiceImpl implements SysConfigService {
 
+    /**
+     * 验证码开关配置键
+     */
+    private static final String CAPTCHA_CONFIG_KEY = "sys.account.captchaEnabled";
+
     @Resource
     private SysConfigConverter sysConfigConverter;
     @Resource
     private SysConfigMapper sysConfigMapper;
-
-    @Resource
-    private RedisCache redisCache;
 
     /**
      * 分页查询配置列表
@@ -79,21 +82,16 @@ public class SysConfigServiceImpl implements SysConfigService {
     }
 
     /**
-     * 查询配置值
+     * 查询配置值（Spring Cache 缓存，未命中回源查询；结果为空串不缓存，与旧语义一致）
      *
      * @param configKey 配置键
      * @return 配置值
      */
     @Override
+    @Cacheable(cacheNames = CacheConstants.SYS_CONFIG_CACHE_NAME, key = "#configKey", unless = "#result == ''")
     public String getConfigValue(String configKey) {
-        String configValue = redisCache.getCacheObject(getCacheKey(configKey));
-        if (Objects.nonNull(configValue)) {
-            return configValue;
-        }
-
         SysConfig retConfig = sysConfigMapper.selectOneByConfigKey(configKey);
         if (Objects.nonNull(retConfig)) {
-            redisCache.setCacheObject(getCacheKey(configKey), retConfig.getConfigValue());
             return retConfig.getConfigValue();
         }
         return StringUtils.EMPTY;
@@ -106,7 +104,11 @@ public class SysConfigServiceImpl implements SysConfigService {
      */
     @Override
     public boolean getCaptchaEnabled() {
-        String captchaEnabled = getConfigValue("sys.account.captchaEnabled");
+        // 同类自调用不走 AOP 代理，@Cacheable 无法生效，此处经 CacheUtils 直取（valueLoader 回源）
+        String captchaEnabled = CacheUtils.get(CacheConstants.SYS_CONFIG_CACHE_NAME, CAPTCHA_CONFIG_KEY, () -> {
+            SysConfig retConfig = sysConfigMapper.selectOneByConfigKey(CAPTCHA_CONFIG_KEY);
+            return Objects.nonNull(retConfig) ? retConfig.getConfigValue() : null;
+        });
         if (StringUtils.isEmpty(captchaEnabled)) {
             return false;
         }
@@ -126,7 +128,9 @@ public class SysConfigServiceImpl implements SysConfigService {
 
         sysConfigMapper.insert(entity);
 
-        redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
+        if (StringUtils.isNotEmpty(entity.getConfigValue())) {
+            CacheEventUtils.put(CacheConstants.SYS_CONFIG_CACHE_NAME, entity.getConfigKey(), entity.getConfigValue());
+        }
     }
 
     /**
@@ -168,14 +172,19 @@ public class SysConfigServiceImpl implements SysConfigService {
         this.validateConfigKeyUnique(dto.getId(), dto.getConfigKey());
 
         if (ObjectUtils.notEqual(config.getConfigKey(), dto.getConfigKey())) {
-            redisCache.deleteObject(getCacheKey(config.getConfigKey()));
+            CacheEventUtils.evict(CacheConstants.SYS_CONFIG_CACHE_NAME, config.getConfigKey());
         }
 
         SysConfig entity = sysConfigConverter.toEntity(dto);
 
         int row = sysConfigMapper.update(entity);
         if (row > 0) {
-            redisCache.setCacheObject(getCacheKey(entity.getConfigKey()), entity.getConfigValue());
+            if (StringUtils.isNotEmpty(entity.getConfigValue())) {
+                CacheEventUtils.put(CacheConstants.SYS_CONFIG_CACHE_NAME, entity.getConfigKey(), entity.getConfigValue());
+            } else {
+                // 配置值被清空：Spring Cache 禁用空值缓存，驱逐旧值，读时回源
+                CacheEventUtils.evict(CacheConstants.SYS_CONFIG_CACHE_NAME, entity.getConfigKey());
+            }
         }
     }
 
@@ -195,40 +204,33 @@ public class SysConfigServiceImpl implements SysConfigService {
                 if (Objects.equals(UserConstants.YES, config.getConfigType())) {
                     throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
                 }
-                configKeys.add(this.getCacheKey(config.getConfigKey()));
+                configKeys.add(config.getConfigKey());
             });
         }
 
         sysConfigMapper.deleteBatchByIds(configIds);
 
-        redisCache.deleteObject(configKeys);
+        for (String configKey : configKeys) {
+            CacheEventUtils.evict(CacheConstants.SYS_CONFIG_CACHE_NAME, configKey);
+        }
     }
 
     /**
-     * 重置参数缓存数据
+     * 重置参数缓存数据（发布清空与全量重建事件，提交后按顺序执行，保持原语义）
      */
     @Override
     public void refreshConfigCache() {
-        Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
-        redisCache.deleteObject(keys);
+        CacheEventUtils.evictAll(CacheConstants.SYS_CONFIG_CACHE_NAME);
 
         List<SysConfig> configList = sysConfigMapper.selectAll();
         if (CollectionUtils.isEmpty(configList)) {
             return;
         }
         for (SysConfig config : configList) {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
+            if (StringUtils.isNotEmpty(config.getConfigValue())) {
+                CacheEventUtils.put(CacheConstants.SYS_CONFIG_CACHE_NAME, config.getConfigKey(), config.getConfigValue());
+            }
         }
-    }
-
-    /**
-     * 获取缓存键
-     *
-     * @param configKey 参数键
-     * @return 缓存键
-     */
-    private String getCacheKey(String configKey) {
-        return CacheConstants.SYS_CONFIG_KEY + configKey;
     }
 
 }

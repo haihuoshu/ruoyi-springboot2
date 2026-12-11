@@ -1,6 +1,7 @@
 package com.ruoyi.system.service.impl;
 
 import com.mybatisflex.core.paginate.Page;
+import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.exception.ServiceException;
@@ -16,10 +17,12 @@ import com.ruoyi.system.service.SysDictService;
 import com.ruoyi.system.vo.SysDictVo;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -44,9 +47,13 @@ public class SysDictServiceImpl implements SysDictService {
     private SysDictMapper sysDictMapper;
 
     /**
-     * 项目启动时，初始化字典到缓存
+     * 应用就绪时初始化字典到缓存
+     * <p>
+     * 不使用 @PostConstruct：缓存变更监听器（@TransactionalEventListener）在全部单例
+     * 实例化完成后才注册，@PostConstruct 阶段发布的事件无监听器接收会丢失。
+     * 应用就绪后无事务上下文，事件监听器按 fallback 立即执行，保持「清空 + 全量重建」的预热语义。
      */
-    @PostConstruct
+    @EventListener(ApplicationReadyEvent.class)
     public void init() {
         DictUtils.clearDictCache();
         loadingDictCache();
@@ -102,23 +109,15 @@ public class SysDictServiceImpl implements SysDictService {
     }
 
     /**
-     * 根据字典类别查询字典数据（优先读缓存）
+     * 根据字典类别查询字典数据（Spring Cache 缓存，未命中回源查询）
      *
      * @param dictCategory 字典类别
      * @return 字典数据列表
      */
     @Override
+    @Cacheable(cacheNames = CacheConstants.SYS_DICT_CACHE_NAME, key = "#dictCategory")
     public List<SysDictData> getDictDataByCategory(String dictCategory) {
-        List<SysDictData> dictDatas = DictUtils.getDictCache(dictCategory);
-        if (StringUtils.isNotEmpty(dictDatas)) {
-            return dictDatas;
-        }
-
-        dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(dictCategory));
-        if (StringUtils.isNotEmpty(dictDatas)) {
-            DictUtils.setDictCache(dictCategory, dictDatas);
-        }
-        return dictDatas;
+        return sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(dictCategory));
     }
 
     /**
