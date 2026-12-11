@@ -5,7 +5,6 @@ import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.TreeSelect;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
-import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
@@ -17,19 +16,18 @@ import com.ruoyi.system.dto.SysDeptSortDto;
 import com.ruoyi.system.dto.SysDeptUpdateDto;
 import com.ruoyi.system.entity.SysDept;
 import com.ruoyi.system.entity.SysRole;
+import com.ruoyi.system.mapper.SysDeptClosureMapper;
 import com.ruoyi.system.mapper.SysDeptMapper;
 import com.ruoyi.system.mapper.SysRoleMapper;
 import com.ruoyi.system.query.SysDeptQuery;
 import com.ruoyi.system.service.SysDeptService;
 import com.ruoyi.system.vo.SysDeptVo;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -47,15 +45,13 @@ public class SysDeptServiceImpl implements SysDeptService {
      * 根部门父ID
      */
     private static final Long ROOT_PARENT_ID = 0L;
-    /**
-     * 根部门祖级列表
-     */
-    private static final String ROOT_ANCESTORS = "0";
 
     @Resource
     private SysDeptConverter sysDeptConverter;
     @Resource
     private SysDeptMapper sysDeptMapper;
+    @Resource
+    private SysDeptClosureMapper sysDeptClosureMapper;
     @Resource
     private SysRoleMapper sysRoleMapper;
 
@@ -80,8 +76,8 @@ public class SysDeptServiceImpl implements SysDeptService {
     @Override
     public List<SysDeptVo> listDeptExclude(Long deptId) {
         List<SysDept> depts = sysDeptMapper.selectListByQuery(new SysDeptQuery(), this.buildDataScopeSql());
-        depts.removeIf(dept -> Objects.equals(dept.getId(), deptId)
-                || ArrayUtils.contains(StringUtils.split(dept.getAncestors(), ","), String.valueOf(deptId)));
+        List<Long> excludeIds = sysDeptClosureMapper.selectDescendantIdsByAncestorId(deptId);
+        depts.removeIf(dept -> excludeIds.contains(dept.getId()));
         return sysDeptConverter.toVo(depts);
     }
 
@@ -142,19 +138,19 @@ public class SysDeptServiceImpl implements SysDeptService {
     public void createDept(SysDeptCreateDto dto) {
         this.validateDeptNameUnique(null, dto.getParentId(), dto.getDeptName());
 
-        SysDept entity = sysDeptConverter.toEntity(dto);
-        if (Objects.equals(ROOT_PARENT_ID, dto.getParentId())) {
-            entity.setAncestors(ROOT_ANCESTORS);
-        } else {
+        if (!Objects.equals(ROOT_PARENT_ID, dto.getParentId())) {
             SysDept parent = this.validateDeptExists(dto.getParentId());
             // 如果父节点不为正常状态,则不允许新增子节点
             if (!StringUtils.equals(UserConstants.DEPT_NORMAL, parent.getStatus())) {
                 throw new ServiceException("部门停用，不允许新增");
             }
-            entity.setAncestors(parent.getAncestors() + "," + dto.getParentId());
         }
 
+        SysDept entity = sysDeptConverter.toEntity(dto);
         sysDeptMapper.insert(entity);
+
+        // 维护闭包关系：自身关系（depth=0）+ 与所有祖先的组合
+        sysDeptClosureMapper.insertSelfAndAncestorLinks(entity.getId(), dto.getParentId());
     }
 
     /**
@@ -176,25 +172,29 @@ public class SysDeptServiceImpl implements SysDeptService {
                 && sysDeptMapper.countNormalChildrenByDeptId(dto.getId()) > 0) {
             throw new ServiceException("该部门包含未停用的子部门");
         }
+        if (!Objects.equals(ROOT_PARENT_ID, dto.getParentId())) {
+            this.validateDeptExists(dto.getParentId());
+            // 上级部门不能是自己的子部门（通过闭包表检测祖先-后代关系）
+            if (sysDeptClosureMapper.countLink(dto.getId(), dto.getParentId()) > 0) {
+                throw new ServiceException("上级部门不能是自己的子部门");
+            }
+        }
 
         SysDept entity = sysDeptConverter.toEntity(dto);
-        String newAncestors = this.buildAncestors(dto.getParentId());
-        if (ArrayUtils.contains(StringUtils.split(newAncestors, ","), String.valueOf(dto.getId()))) {
-            throw new ServiceException("上级部门不能是自己的子部门");
-        }
-        entity.setAncestors(newAncestors);
 
-        // 祖级列表变化时同步更新所有子部门
-        if (ObjectUtils.notEqual(oldDept.getAncestors(), newAncestors)) {
-            this.updateDeptChildren(dto.getId(), newAncestors, oldDept.getAncestors());
+        // 父级变化时按新旧祖先集合重挂整个子树（闭包表）
+        if (ObjectUtils.notEqual(oldDept.getParentId(), dto.getParentId())) {
+            sysDeptClosureMapper.moveSubtree(dto.getId(), dto.getParentId());
         }
 
         sysDeptMapper.update(entity);
 
         // 如果该部门是启用状态，则启用该部门的所有上级部门
-        if (StringUtils.equals(UserConstants.DEPT_NORMAL, dto.getStatus())
-                && ObjectUtils.notEqual(ROOT_ANCESTORS, newAncestors)) {
-            sysDeptMapper.updateDeptStatusNormal(Arrays.asList(Convert.toLongArray(newAncestors)));
+        if (StringUtils.equals(UserConstants.DEPT_NORMAL, dto.getStatus())) {
+            List<Long> ancestorIds = sysDeptClosureMapper.selectAncestorIdsByDescendantId(dto.getId());
+            if (!ancestorIds.isEmpty()) {
+                sysDeptMapper.updateDeptStatusNormal(ancestorIds);
+            }
         }
     }
 
@@ -229,6 +229,8 @@ public class SysDeptServiceImpl implements SysDeptService {
         this.checkDeptDataScope(deptId);
 
         sysDeptMapper.deleteById(deptId);
+        // 清除闭包表中该部门子树的层级关系
+        sysDeptClosureMapper.deleteSubtree(deptId);
     }
 
     /**
@@ -275,37 +277,6 @@ public class SysDeptServiceImpl implements SysDeptService {
         SysDept dept = sysDeptMapper.selectOneByDeptName(deptName, parentId);
         if (Objects.nonNull(dept) && ObjectUtils.notEqual(dept.getId(), deptId)) {
             throw new ServiceException("部门名称已存在");
-        }
-    }
-
-    /**
-     * 根据父部门ID构建祖级列表
-     *
-     * @param parentId 父部门ID
-     * @return 祖级列表
-     */
-    private String buildAncestors(Long parentId) {
-        if (Objects.equals(ROOT_PARENT_ID, parentId)) {
-            return ROOT_ANCESTORS;
-        }
-        SysDept parent = this.validateDeptExists(parentId);
-        return parent.getAncestors() + "," + parentId;
-    }
-
-    /**
-     * 修改子部门的祖级列表
-     *
-     * @param deptId       被修改的部门ID
-     * @param newAncestors 新的祖级列表
-     * @param oldAncestors 旧的祖级列表
-     */
-    private void updateDeptChildren(Long deptId, String newAncestors, String oldAncestors) {
-        List<SysDept> children = sysDeptMapper.selectChildrenByDeptId(deptId);
-        for (SysDept child : children) {
-            SysDept entity = new SysDept();
-            entity.setId(child.getId());
-            entity.setAncestors(child.getAncestors().replaceFirst(oldAncestors, newAncestors));
-            sysDeptMapper.update(entity);
         }
     }
 

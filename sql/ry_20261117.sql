@@ -6,7 +6,6 @@ CREATE TABLE sys_dept
 (
     id           bigint(20) NOT NULL COMMENT '部门id',
     parent_id    bigint(20)   DEFAULT 0 COMMENT '父部门id',
-    ancestors    varchar(500) DEFAULT '' COMMENT '祖级列表',
     dept_name    varchar(30)  DEFAULT '' COMMENT '部门名称',
     order_num    int(4)       DEFAULT 0 COMMENT '显示顺序',
     leader       varchar(20)  DEFAULT NULL COMMENT '负责人',
@@ -24,26 +23,73 @@ CREATE TABLE sys_dept
 -- ----------------------------
 -- 初始化-部门表数据
 -- ----------------------------
-INSERT INTO sys_dept
-VALUES (100, 0, '0', '若依科技', 0, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (101, 100, '0,100', '深圳总公司', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (102, 100, '0,100', '长沙分公司', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (103, 101, '0,100,101', '研发部门', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (104, 101, '0,100,101', '市场部门', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (105, 101, '0,100,101', '测试部门', 3, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (106, 101, '0,100,101', '财务部门', 4, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (107, 101, '0,100,101', '运维部门', 5, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (108, 102, '0,100,102', '市场部门', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
-INSERT INTO sys_dept
-VALUES (109, 102, '0,100,102', '财务部门', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (100, 0, '若依科技', 0, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (101, 100, '深圳总公司', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (102, 100, '长沙分公司', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (103, 101, '研发部门', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (104, 101, '市场部门', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (105, 101, '测试部门', 3, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (106, 101, '财务部门', 4, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (107, 101, '运维部门', 5, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (108, 102, '市场部门', 1, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+INSERT INTO sys_dept (id, parent_id, dept_name, order_num, leader, phone, email, status, deleted, created_by, created_time, updated_by, updated_time)
+VALUES (109, 102, '财务部门', 2, '若依', '15888888888', 'ry@qq.com', '0', 0, 'admin', SYSDATE(), '', NULL);
+
+-- ----------------------------
+-- 部门闭包表（部门层级关系）
+-- ancestor_id 为 descendant_id 的祖先部门，depth 为层级差（0 为自身关系）。
+-- 由原 sys_dept.ancestors 祖级列表推导（不含伪根 0）。
+-- ----------------------------
+DROP TABLE IF EXISTS sys_dept_closure;
+CREATE TABLE sys_dept_closure
+(
+    ancestor_id   bigint(20) NOT NULL COMMENT '祖先部门id',
+    descendant_id bigint(20) NOT NULL COMMENT '后代部门id',
+    depth         int(11)    NOT NULL COMMENT '层级差（0为自身）',
+    PRIMARY KEY (ancestor_id, descendant_id),
+    KEY idx_dept_closure_descendant (descendant_id, ancestor_id)
+) ENGINE = innodb COMMENT = '部门闭包表';
+
+-- ----------------------------
+-- 初始化-部门闭包表数据
+-- ----------------------------
+INSERT INTO sys_dept_closure (ancestor_id, descendant_id, depth)
+VALUES (100, 100, 0),
+       (101, 101, 0),
+       (102, 102, 0),
+       (103, 103, 0),
+       (104, 104, 0),
+       (105, 105, 0),
+       (106, 106, 0),
+       (107, 107, 0),
+       (108, 108, 0),
+       (109, 109, 0);
+INSERT INTO sys_dept_closure (ancestor_id, descendant_id, depth)
+VALUES (100, 101, 1),
+       (100, 102, 1),
+       (100, 103, 2),
+       (101, 103, 1),
+       (100, 104, 2),
+       (101, 104, 1),
+       (100, 105, 2),
+       (101, 105, 1),
+       (100, 106, 2),
+       (101, 106, 1),
+       (100, 107, 2),
+       (101, 107, 1),
+       (100, 108, 2),
+       (102, 108, 1),
+       (100, 109, 2),
+       (102, 109, 1);
 
 
 -- ----------------------------

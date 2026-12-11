@@ -16,9 +16,6 @@ public class SysDeptVo implements Serializable {
     @Schema(description = "父部门ID")
     private String parentId;
 
-    @Schema(description = "祖级列表")
-    private String ancestors;
-
     @Schema(description = "部门名称")
     private String deptName;
 

@@ -21,9 +21,6 @@ public class TreeEntity extends BaseEntity
     /** 显示顺序 */
     private Integer orderNum;
 
-    /** 祖级列表 */
-    private String ancestors;
-
     /** 子部门 */
     private List<?> children = new ArrayList<>();
 
@@ -55,16 +52,6 @@ public class TreeEntity extends BaseEntity
     public void setOrderNum(Integer orderNum)
     {
         this.orderNum = orderNum;
-    }
-
-    public String getAncestors()
-    {
-        return ancestors;
-    }
-
-    public void setAncestors(String ancestors)
-    {
-        this.ancestors = ancestors;
     }
 
     public List<?> getChildren()

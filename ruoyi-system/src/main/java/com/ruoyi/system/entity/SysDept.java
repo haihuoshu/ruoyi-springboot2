@@ -20,11 +20,6 @@ public class SysDept extends BaseEntity {
     @UpdateOnDuplicate
     private Long parentId;
     /**
-     * 祖级列表
-     */
-    @UpdateOnDuplicate
-    private String ancestors;
-    /**
      * 部门名称
      */
     @UpdateOnDuplicate

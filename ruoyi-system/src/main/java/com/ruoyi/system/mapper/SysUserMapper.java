@@ -33,14 +33,13 @@ public interface SysUserMapper extends BaseMapperPlus<SysUser> {
     }
 
     /**
-     * 构建部门过滤条件（含子部门）
+     * 构建部门过滤条件（含子部门，通过闭包表；自身关系行覆盖本部门）
      *
      * @param deptId 部门ID
      * @return 部门过滤条件
      */
     static String buildDeptCondition(Long deptId) {
-        return "(dept_id = " + deptId
-                + " or dept_id in (select id from sys_dept where find_in_set(" + deptId + ", ancestors)))";
+        return "dept_id in (select descendant_id from sys_dept_closure where ancestor_id = " + deptId + ")";
     }
 
     /**

@@ -55,20 +55,7 @@ public interface SysDeptMapper extends BaseMapperPlus<SysDept> {
     }
 
     /**
-     * 根据部门ID查询所有子部门
-     *
-     * @param deptId 部门ID
-     * @return 子部门列表
-     */
-    default List<SysDept> selectChildrenByDeptId(Long deptId) {
-        QueryWrapper wrapper = QueryWrapper.create()
-                .and("find_in_set(" + deptId + ", ancestors)");
-
-        return selectListByQuery(wrapper);
-    }
-
-    /**
-     * 根据部门ID统计正常状态的子部门数
+     * 根据部门ID统计正常状态的子部门数（含各级子部门，通过闭包表）
      *
      * @param deptId 部门ID
      * @return 正常状态的子部门数
@@ -76,7 +63,7 @@ public interface SysDeptMapper extends BaseMapperPlus<SysDept> {
     default long countNormalChildrenByDeptId(Long deptId) {
         QueryWrapper wrapper = QueryWrapper.create()
                 .and(SysDept::getStatus).eq(UserConstants.DEPT_NORMAL)
-                .and("find_in_set(" + deptId + ", ancestors)");
+                .and("id in (select descendant_id from sys_dept_closure where ancestor_id = " + deptId + " and descendant_id != " + deptId + ")");
 
         return selectCountByQuery(wrapper);
     }

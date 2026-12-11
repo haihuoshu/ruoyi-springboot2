@@ -31,7 +31,6 @@
         <id property="deptId" column="dept_id"/>
         <result property="parentId" column="parent_id"/>
         <result property="deptName" column="dept_name"/>
-        <result property="ancestors" column="ancestors"/>
         <result property="orderNum" column="order_num"/>
         <result property="leader" column="leader"/>
         <result property="status" column="dept_status"/>
@@ -47,7 +46,7 @@
     </resultMap>
 
     <sql id="selectUserVo">
-        SELECT u.id AS user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.login_ip, u.login_date, u.pwd_update_date, u.created_by AS create_by, u.created_time AS create_time, u.updated_by AS update_by, u.updated_time AS update_time, u.remark, d.id AS dept_id, d.parent_id, d.ancestors, d.dept_name, d.order_num, d.leader, d.status AS dept_status, r.id AS role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status AS role_status
+        SELECT u.id AS user_id, u.dept_id, u.user_name, u.nick_name, u.email, u.avatar, u.phonenumber, u.password, u.sex, u.status, u.login_ip, u.login_date, u.pwd_update_date, u.created_by AS create_by, u.created_time AS create_time, u.updated_by AS update_by, u.updated_time AS update_time, u.remark, d.id AS dept_id, d.parent_id, d.dept_name, d.order_num, d.leader, d.status AS dept_status, r.id AS role_id, r.role_name, r.role_key, r.role_sort, r.data_scope, r.status AS role_status
         FROM sys_user u
         LEFT JOIN sys_dept d ON u.dept_id = d.id
         AND d.deleted = 0

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.SysDeptClosureMapper">
+    <!-- 新增部门：插入自身关系（depth=0）与所有祖先组合；父部门ID为0时仅插入自身关系 -->
+    <insert id="insertSelfAndAncestorLinks">
+        INSERT INTO sys_dept_closure (ancestor_id, descendant_id, depth)
+        SELECT ancestor_id, #{deptId}, depth + 1
+        FROM sys_dept_closure
+        WHERE descendant_id = #{parentId}
+        UNION ALL
+        SELECT #{deptId}, #{deptId}, 0
+    </insert>
+
+    <!-- 删除部门：清除整个子树的闭包关系（含自身关系） -->
+    <delete id="deleteSubtree">
+        DELETE
+        FROM sys_dept_closure
+        WHERE descendant_id IN (SELECT t.descendant_id
+                                FROM (SELECT descendant_id
+                                      FROM sys_dept_closure
+                                      WHERE ancestor_id = #{deptId}) t)
+    </delete>
+
+    <!-- 父级变更：拆除子树与外部祖先的关系（保留子树内部关系与自身关系） -->
+    <delete id="detachSubtree">
+        DELETE
+        FROM sys_dept_closure
+        WHERE descendant_id IN (SELECT t.descendant_id
+                                FROM (SELECT descendant_id
+                                      FROM sys_dept_closure
+                                      WHERE ancestor_id = #{deptId}) t)
+          AND ancestor_id NOT IN (SELECT t.ancestor_id
+                                  FROM (SELECT descendant_id AS ancestor_id
+                                        FROM sys_dept_closure
+                                        WHERE ancestor_id = #{deptId}) t)
+    </delete>
+
+    <!-- 父级变更：按新父部门的祖先集合重挂整个子树；新父部门ID为0时无新关系插入 -->
+    <insert id="attachSubtree">
+        INSERT INTO sys_dept_closure (ancestor_id, descendant_id, depth)
+        SELECT a.ancestor_id, d.descendant_id, a.depth + d.depth + 1
+        FROM sys_dept_closure a
+                 CROSS JOIN sys_dept_closure d
+        WHERE a.descendant_id = #{newParentId}
+          AND d.ancestor_id = #{deptId}
+    </insert>
+</mapper>
