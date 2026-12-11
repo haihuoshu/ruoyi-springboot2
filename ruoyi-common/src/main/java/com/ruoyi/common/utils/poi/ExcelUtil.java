@@ -18,13 +18,22 @@ import com.ruoyi.common.utils.reflect.ReflectUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.RegExUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
+import org.apache.fesod.sheet.ExcelWriter;
+import org.apache.fesod.sheet.FesodSheet;
+import org.apache.fesod.sheet.enums.HeaderMergeStrategy;
+import org.apache.fesod.sheet.write.handler.CellWriteHandler;
+import org.apache.fesod.sheet.write.handler.RowWriteHandler;
+import org.apache.fesod.sheet.write.handler.SheetWriteHandler;
+import org.apache.fesod.sheet.write.handler.context.CellWriteHandlerContext;
+import org.apache.fesod.sheet.write.handler.context.RowWriteHandlerContext;
+import org.apache.fesod.sheet.write.handler.context.SheetWriteHandlerContext;
+import org.apache.fesod.sheet.write.metadata.WriteSheet;
 import org.apache.poi.hssf.usermodel.*;
 import org.apache.poi.ooxml.POIXMLDocumentPart;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.util.IOUtils;
-import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.*;
 import org.openxmlformats.schemas.drawingml.x2006.spreadsheetDrawing.CTMarker;
 import org.slf4j.Logger;
@@ -44,6 +53,8 @@ import java.util.stream.Collectors;
 
 /**
  * Excel相关处理
+ * <p>
+ * 导出入参保持不变，内部使用 Apache Fesod 流式写出；导入仍使用 Apache POI 解析。
  *
  * @author ruoyi
  */
@@ -60,12 +71,17 @@ public class ExcelUtil<T>
     /**
      * 用于dictCategory属性数据存储，避免重复查缓存
      */
-    public Map<String, String> sysDictMap = new HashMap<String, String>();
+    public Map<String, String> sysDictMap = new HashMap<>();
 
     /**
-     * 单元格样式缓存
+     * 导出样式缓存（按工作簿懒加载）
      */
-    private final Map<String, CellStyle> cellStyleCache = new HashMap<String, CellStyle>();
+    private Map<String, CellStyle> styles = new HashMap<>();
+
+    /**
+     * 导出样式所属工作簿
+     */
+    private Workbook styleWorkbook;
 
     /**
      * Excel sheet最大行数，默认65536
@@ -83,19 +99,9 @@ public class ExcelUtil<T>
     private Type type;
 
     /**
-     * 工作薄对象
+     * 导入工作簿对象（导入链路使用）
      */
     private Workbook wb;
-
-    /**
-     * 工作表对象
-     */
-    private Sheet sheet;
-
-    /**
-     * 样式列表
-     */
-    private Map<String, CellStyle> styles;
 
     /**
      * 导入导出数据列表
@@ -108,11 +114,6 @@ public class ExcelUtil<T>
     private List<Object[]> fields;
 
     /**
-     * 当前行号
-     */
-    private int rownum;
-
-    /**
      * 标题
      */
     private String title;
@@ -123,16 +124,6 @@ public class ExcelUtil<T>
     private short maxHeight;
 
     /**
-     * 合并后最后行数
-     */
-    private final int subMergedLastRowNum = 0;
-
-    /**
-     * 合并后开始行数
-     */
-    private final int subMergedFirstRowNum = 1;
-
-    /**
      * 对象的子列表方法
      */
     private Map<String, Method> subMethods;
@@ -141,11 +132,6 @@ public class ExcelUtil<T>
      * 对象的子列表属性
      */
     private Map<String, List<Field>> subFieldsMap;
-
-    /**
-     * 统计列表
-     */
-    private final Map<Integer, Double> statistics = new HashMap<Integer, Double>();
 
     /**
      * 实体对象
@@ -198,71 +184,6 @@ public class ExcelUtil<T>
         this.type = type;
         this.title = title;
         createExcelField();
-        createWorkbook();
-        createTitle();
-        createSubHead();
-    }
-
-    /**
-     * 创建excel第一行标题
-     */
-    public void createTitle()
-    {
-        if (StringUtils.isNotEmpty(title))
-        {
-            int titleLastCol = this.fields.size() - 1;
-            if (isSubList())
-            {
-                for (List<Field> currentSubFields : subFieldsMap.values())
-                {
-                    titleLastCol = titleLastCol + currentSubFields.size() - 1;
-                }
-            }
-            Row titleRow = sheet.createRow(rownum == 0 ? rownum++ : 0);
-            titleRow.setHeightInPoints(30);
-            Cell titleCell = titleRow.createCell(0);
-            titleCell.setCellStyle(styles.get("title"));
-            titleCell.setCellValue(title);
-            sheet.addMergedRegion(new CellRangeAddress(titleRow.getRowNum(), titleRow.getRowNum(), 0, titleLastCol));
-        }
-    }
-
-    /**
-     * 创建对象的子列表名称
-     */
-    public void createSubHead()
-    {
-        if (isSubList())
-        {
-            Row subRow = sheet.createRow(rownum);
-            int column = 0;
-            for (Object[] objects : fields)
-            {
-                Field field = (Field) objects[0];
-                Excel attr = (Excel) objects[1];
-                CellStyle cellStyle = styles.get(StringUtils.format("header_{}_{}", attr.headerColor(), attr.headerBackgroundColor()));
-                if (Collection.class.isAssignableFrom(field.getType()))
-                {
-                    Cell cell = subRow.createCell(column);
-                    cell.setCellValue(attr.name());
-                    cell.setCellStyle(cellStyle);
-                    int subFieldSize = subFieldsMap != null ? subFieldsMap.get(field.getName()).size() : 0;
-                    if (subFieldSize > 1)
-                    {
-                        CellRangeAddress cellAddress = new CellRangeAddress(rownum, rownum, column, column + subFieldSize - 1);
-                        sheet.addMergedRegion(cellAddress);
-                    }
-                    column += subFieldSize;
-                }
-                else
-                {
-                    Cell cell = subRow.createCell(column++);
-                    cell.setCellValue(attr.name());
-                    cell.setCellStyle(cellStyle);
-                }
-            }
-            rownum++;
-        }
     }
 
     /**
@@ -552,20 +473,23 @@ public class ExcelUtil<T>
         {
             return;
         }
-        SXSSFWorkbook wb = buildWorkbook(sheets);
-        try
-        {
-            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            response.setCharacterEncoding("utf-8");
-            wb.write(response.getOutputStream());
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        try {
+            ExcelWriter writer = FesodSheet.write(response.getOutputStream())
+                    .useDefaultStyle(false)
+                    .autoCloseStream(false)
+                    .build();
+            try {
+                writeMultiSheet(writer, sheets);
+                writer.finish();
+            } catch (Exception e) {
+                log.error("多Sheet导出Excel异常{}", e.getMessage());
+            }
         }
         catch (Exception e)
         {
             log.error("多Sheet导出Excel异常{}", e.getMessage());
-        }
-        finally
-        {
-            IOUtils.closeQuietly(wb);
         }
     }
 
@@ -582,14 +506,18 @@ public class ExcelUtil<T>
         {
             return AjaxResult.error("导出数据不能为空");
         }
-        SXSSFWorkbook wb = buildWorkbook(sheets);
         OutputStream out = null;
         try
         {
             ExcelUtil firstUtil = new ExcelUtil(sheets.get(0).getClazz());
             String filename = firstUtil.encodingFilename(sheets.get(0).getSheetName());
             out = new FileOutputStream(firstUtil.getAbsoluteFile(filename));
-            wb.write(out);
+            ExcelWriter writer = FesodSheet.write(out)
+                    .useDefaultStyle(false)
+                    .autoCloseStream(false)
+                    .build();
+            writeMultiSheet(writer, sheets);
+            writer.finish();
             return AjaxResult.success(filename);
         }
         catch (Exception e)
@@ -599,56 +527,22 @@ public class ExcelUtil<T>
         }
         finally
         {
-            IOUtils.closeQuietly(wb);
             IOUtils.closeQuietly(out);
         }
     }
 
     /**
-     * 构建多 Sheet Workbook —— 创建 SXSSFWorkbook 并将所有 Sheet 数据写入
-     *
-     * @param sheets Sheet 描述列表
-     * @return 已写入所有 Sheet 数据的 SXSSFWorkbook
+     * 使用同一个 Fesod 写出器输出多个 Sheet 的数据
      */
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    private static SXSSFWorkbook buildWorkbook(List<ExcelSheet<?>> sheets)
+    private static void writeMultiSheet(ExcelWriter writer, List<ExcelSheet<?>> sheets)
     {
-        SXSSFWorkbook wb = new SXSSFWorkbook(500);
         for (ExcelSheet<?> excelSheet : sheets)
         {
             ExcelUtil util = new ExcelUtil(excelSheet.getClazz());
-            util.initWithWorkbook(wb, excelSheet.getList(), excelSheet.getSheetName(), excelSheet.getTitle());
-            util.writeSheet();
+            util.init(excelSheet.getList(), excelSheet.getSheetName(), excelSheet.getTitle(), Type.EXPORT);
+            util.writeSheets(writer);
         }
-        return wb;
-    }
-
-    /**
-     * 使用外部传入的 Workbook 初始化（多 Sheet 导出专用）
-     * 与 init() 的区别：不新建 Workbook，而是在已有 wb 上追加新 Sheet
-     *
-     * @param wb        已有工作簿
-     * @param list      数据集合
-     * @param sheetName Sheet 名称
-     * @param title     大标题（可为空）
-     */
-    public void initWithWorkbook(SXSSFWorkbook wb, List<T> list, String sheetName, String title)
-    {
-        if (list == null)
-        {
-            list = new ArrayList<T>();
-        }
-        this.list      = list;
-        this.sheetName = sheetName;
-        this.title     = title != null ? title : "";
-        this.type      = Type.EXPORT;
-        this.rownum    = 0;
-        this.wb        = wb;
-        this.sheet     = wb.createSheet(sheetName);
-        createExcelField();
-        this.styles    = createStyles(wb);
-        createTitle();
-        createSubHead();
     }
 
     /**
@@ -710,16 +604,16 @@ public class ExcelUtil<T>
     {
         try
         {
-            writeSheet();
-            wb.write(response.getOutputStream());
+            ExcelWriter writer = FesodSheet.write(response.getOutputStream())
+                    .useDefaultStyle(false)
+                    .autoCloseStream(false)
+                    .build();
+            writeSheets(writer);
+            writer.finish();
         }
         catch (Exception e)
         {
             log.error("导出Excel异常{}", e.getMessage());
-        }
-        finally
-        {
-            IOUtils.closeQuietly(wb);
         }
     }
 
@@ -733,10 +627,14 @@ public class ExcelUtil<T>
         OutputStream out = null;
         try
         {
-            writeSheet();
             String filename = encodingFilename(sheetName);
             out = new FileOutputStream(getAbsoluteFile(filename));
-            wb.write(out);
+            ExcelWriter writer = FesodSheet.write(out)
+                    .useDefaultStyle(false)
+                    .autoCloseStream(false)
+                    .build();
+            writeSheets(writer);
+            writer.finish();
             return AjaxResult.success(filename);
         }
         catch (Exception e)
@@ -746,26 +644,145 @@ public class ExcelUtil<T>
         }
         finally
         {
-            IOUtils.closeQuietly(wb);
             IOUtils.closeQuietly(out);
         }
     }
 
     /**
-     * 创建写入数据到Sheet
+     * 写出所有 Sheet（按 65536 行分页）
+     *
+     * @param writer Fesod 写出器
      */
-    public void writeSheet()
+    private void writeSheets(ExcelWriter writer)
     {
-        // 取出一共有多少个sheet.
         int sheetNo = Math.max(1, (int) Math.ceil(list.size() * 1.0 / sheetSize));
         for (int index = 0; index < sheetNo; index++)
         {
-            createSheet(sheetNo, index);
+            String currentSheetName = index == 0 ? sheetName : sheetName + index;
+            if (StringUtils.isEmpty(currentSheetName)) {
+                currentSheetName = index == 0 ? "Sheet" : "Sheet" + index;
+            }
+            SheetState state = buildSheetState();
+            WriteSheet writeSheet = FesodSheet.writerSheet(currentSheetName).build();
+            writeSheet.setHead(buildHead(state));
+            writeSheet.setRelativeHeadRowIndex(StringUtils.isNotEmpty(title) ? 1 : 0);
+            writeSheet.setHeaderMergeStrategy(HeaderMergeStrategy.NONE);
+            writeSheet.getCustomWriteHandlerList().add(new ExportWriteHandler(this, state));
+            writer.write(buildDataRows(index, state), writeSheet);
+        }
+    }
 
-            // 产生一行
-            Row row = sheet.createRow(rownum);
+    /**
+     * 构建 Fesod 动态表头（列优先）
+     */
+    private List<List<String>> buildHead(SheetState state) {
+        List<List<String>> head = new ArrayList<List<String>>();
+        for (ColumnMeta column : state.columns) {
+            head.add(new ArrayList<String>(column.headNames));
+        }
+        return head;
+    }
+
+    /**
+     * 构建当前 Sheet 的列、表头样式及合并信息
+     */
+    private SheetState buildSheetState() {
+        SheetState state = new SheetState();
+        state.subList = isSubList();
+        state.title = title;
+        state.maxHeight = maxHeight;
+        state.headRowCount = state.subList ? 2 : 1;
+        state.dataStartRow = (StringUtils.isNotEmpty(title) ? 1 : 0) + state.headRowCount;
+        for (int i = 0; i < state.headRowCount; i++) {
+            state.headAttrs.add(new ArrayList<Excel>());
+        }
+        int headStartRow = StringUtils.isNotEmpty(title) ? 1 : 0;
+        if (state.subList) {
+            for (Object[] os : fields)
+            {
+                Field field = (Field) os[0];
+                Excel attr = (Excel) os[1];
+                if (Collection.class.isAssignableFrom(field.getType()))
+                {
+                    List<Field> subFields = subFieldsMap.get(field.getName());
+                    if (subFields == null) {
+                        subFields = Collections.emptyList();
+                    }
+                    int startColumn = state.columns.size();
+                    for (Field subField : subFields)
+                    {
+                        Excel subExcel = subField.getAnnotation(Excel.class);
+                        ColumnMeta column = new ColumnMeta();
+                        column.attr = subExcel;
+                        column.field = subField;
+                        column.headNames.add(attr.name());
+                        column.headNames.add(subExcel.name());
+                        state.columns.add(column);
+                        state.headAttrs.get(0).add(attr);
+                        state.headAttrs.get(1).add(subExcel);
+                    }
+                    if (subFields.size() > 1) {
+                        state.mergedRegions.add(new CellRangeAddress(headStartRow, headStartRow, startColumn,
+                                startColumn + subFields.size() - 1));
+                    }
+                }
+                else
+                {
+                    addPlainColumn(state, field, attr, headStartRow);
+                }
+            }
+        } else {
+            for (Object[] os : fields) {
+                Field field = (Field) os[0];
+                Excel attr = (Excel) os[1];
+                ColumnMeta column = new ColumnMeta();
+                column.attr = attr;
+                column.field = field;
+                column.headNames.add(attr.name());
+                state.columns.add(column);
+                state.headAttrs.get(0).add(attr);
+            }
+        }
+        return state;
+    }
+
+    /**
+     * 子列表场景下添加普通字段列（两行表头，必要时纵向合并）
+     */
+    private void addPlainColumn(SheetState state, Field field, Excel attr, int headStartRow) {
+        ColumnMeta column = new ColumnMeta();
+        column.attr = attr;
+        column.field = field;
+        column.headNames.add(attr.name());
+        column.headNames.add(attr.name());
+        int columnIndex = state.columns.size();
+        state.columns.add(column);
+        state.headAttrs.get(0).add(attr);
+        state.headAttrs.get(1).add(attr);
+        if (attr.needMerge()) {
+            state.mergedRegions.add(new CellRangeAddress(headStartRow, headStartRow + 1, columnIndex, columnIndex));
+        }
+    }
+
+    /**
+     * 构建当前分页的数据行（含子列表展开、统计行）
+     */
+    private List<List<Object>> buildDataRows(int index, SheetState state)
+    {
+        int startNo = index * sheetSize;
+        int endNo = Math.min(startNo + sheetSize, list.size());
+        int columnCount = state.columns.size();
+        List<List<Object>> data = new ArrayList<List<Object>>();
+        int currentRowNum = state.dataStartRow;
+        for (int i = startNo; i < endNo; i++)
+        {
+            T vo = list.get(i);
+            int maxSubListSize = getCurrentMaxSubListSize(vo);
+            List<List<Object>> block = new ArrayList<List<Object>>(maxSubListSize);
+            for (int subIndex = 0; subIndex < maxSubListSize; subIndex++) {
+                block.add(new ArrayList<Object>(Collections.nCopies(columnCount, null)));
+            }
             int column = 0;
-            // 写入各个字段的列头名称
             for (Object[] os : fields)
             {
                 Field field = (Field) os[0];
@@ -773,622 +790,153 @@ public class ExcelUtil<T>
                 if (Collection.class.isAssignableFrom(field.getType()))
                 {
                     List<Field> currentSubFields = subFieldsMap.get(field.getName());
-                    for (Field subField : currentSubFields)
-                    {
-                        Excel subExcel = subField.getAnnotation(Excel.class);
-                        this.createHeadCell(subExcel, row, column++);
+                    if (currentSubFields == null) {
+                        currentSubFields = Collections.emptyList();
                     }
-                }
-                else
-                {
-                    this.createHeadCell(excel, row, column++);
-                }
-            }
-            if (Type.EXPORT.equals(type))
-            {
-                fillExcelData(index);
-                addStatisticsRow();
-            }
-        }
-    }
-
-    /**
-     * 填充excel数据
-     *
-     * @param index 序号
-     */
-    @SuppressWarnings("unchecked")
-    public void fillExcelData(int index)
-    {
-        int startNo = index * sheetSize;
-        int endNo = Math.min(startNo + sheetSize, list.size());
-        int currentRowNum = rownum + 1; // 从标题行后开始
-
-        for (int i = startNo; i < endNo; i++)
-        {
-            Row row = sheet.createRow(currentRowNum);
-            T vo = list.get(i);
-            int column = 0;
-            int maxSubListSize = getCurrentMaxSubListSize(vo);
-            for (Object[] os : fields)
-            {
-                Field field = (Field) os[0];
-                Excel excel = (Excel) os[1];
-                if (Collection.class.isAssignableFrom(field.getType()))
-                {
                     try
                     {
                         Collection<?> subList = (Collection<?>) getTargetValue(vo, field, excel);
-                        List<Field> currentSubFields = subFieldsMap.get(field.getName());
                         if (subList != null && !subList.isEmpty())
                         {
                             int subIndex = 0;
                             for (Object subVo : subList)
                             {
-                                Row subRow = sheet.getRow(currentRowNum + subIndex);
-                                if (subRow == null)
-                                {
-                                    subRow = sheet.createRow(currentRowNum + subIndex);
-                                }
-
                                 int subColumn = column;
                                 for (Field subField : currentSubFields)
                                 {
                                     Excel subExcel = subField.getAnnotation(Excel.class);
-                                    addCell(subExcel, subRow, (T) subVo, subField, subColumn++);
+                                    if (subExcel.isExport()) {
+                                        try {
+                                            Object value = getTargetValue(subVo, subField, subExcel);
+                                            block.get(subIndex).set(subColumn, toExportCellValue(value, subExcel,
+                                                    currentRowNum + subIndex, subColumn, state));
+                                            addStatisticsData(state, subColumn, value, subExcel);
+                                        } catch (Exception e) {
+                                            log.error("导出Excel失败{}", e);
+                                        }
+                                    }
+                                    subColumn++;
                                 }
                                 subIndex++;
                             }
                         }
-                        column += currentSubFields.size();
                     }
                     catch (Exception e)
                     {
                         log.error("填充集合数据失败", e);
                     }
+                    column += currentSubFields.size();
                 }
                 else
                 {
-                    // 创建单元格并设置值
-                    addCell(excel, row, vo, field, column);
-                    if (maxSubListSize > 1 && excel.needMerge())
-                    {
-                        sheet.addMergedRegion(new CellRangeAddress(currentRowNum, currentRowNum + maxSubListSize - 1, column, column));
+                    if (excel.isExport()) {
+                        try {
+                            Object value = getTargetValue(vo, field, excel);
+                            block.get(0).set(column, toExportCellValue(value, excel, currentRowNum, column, state));
+                            addStatisticsData(state, column, value, excel);
+                            if (maxSubListSize > 1 && excel.needMerge()) {
+                                state.mergedRegions.add(new CellRangeAddress(currentRowNum,
+                                        currentRowNum + maxSubListSize - 1, column, column));
+                            }
+                        } catch (Exception e) {
+                            log.error("导出Excel失败{}", e);
+                        }
                     }
                     column++;
                 }
             }
+            data.addAll(block);
             currentRowNum += maxSubListSize;
         }
+        if (!state.statistics.isEmpty() && columnCount > 0) {
+            state.statsRowIndex = currentRowNum;
+            List<Object> statisticsRow = new ArrayList<Object>(Collections.nCopies(columnCount, null));
+            statisticsRow.set(0, "合计");
+            for (Map.Entry<Integer, Double> entry : state.statistics.entrySet()) {
+                if (entry.getKey() < columnCount) {
+                    statisticsRow.set(entry.getKey(), entry.getValue());
+                }
+            }
+            data.add(statisticsRow);
+        }
+        return data;
     }
 
     /**
-     * 获取子列表最大数
+     * 按既有导出语义计算单元格写入值（日期格式、翻译表达式、字典、BigDecimal、处理器、文本/数字/图片）
      */
-    private int getCurrentMaxSubListSize(T vo)
+    private Object toExportCellValue(Object value, Excel attr, int rowIndex, int columnIndex, SheetState state)
     {
-        int maxSubListSize = 1;
-        for (Object[] os : fields)
-        {
-            Field field = (Field) os[0];
-            if (Collection.class.isAssignableFrom(field.getType()))
+        try {
+            String dateFormat = attr.dateFormat();
+            String readConverterExp = attr.readConverterExp();
+            String separator = attr.separator();
+            String dictCategory = attr.dictCategory();
+            if (StringUtils.isNotEmpty(dateFormat) && StringUtils.isNotNull(value)) {
+                return parseDateToStr(dateFormat, value);
+            } else if (StringUtils.isNotEmpty(readConverterExp) && StringUtils.isNotNull(value)) {
+                return convertByExp(Convert.toStr(value), readConverterExp, separator);
+            } else if (StringUtils.isNotEmpty(dictCategory) && StringUtils.isNotNull(value))
             {
-                try
+                if (!sysDictMap.containsKey(dictCategory + value))
                 {
-                    Collection<?> subList = (Collection<?>) getTargetValue(vo, field, (Excel) os[1]);
-                    if (subList != null && !subList.isEmpty())
-                    {
-                        maxSubListSize = Math.max(maxSubListSize, subList.size());
-                    }
+                    String label = convertDictByExp(Convert.toStr(value), dictCategory, separator);
+                    sysDictMap.put(dictCategory + value, label);
                 }
-                catch (Exception e)
-                {
-                    log.error("获取集合大小失败", e);
+                return sysDictMap.get(dictCategory + value);
+            } else if (value instanceof BigDecimal && -1 != attr.scale())
+            {
+                return ((BigDecimal) value).setScale(attr.scale(), attr.roundingMode()).doubleValue();
+            } else if (!attr.handler().equals(ExcelHandlerAdapter.class))
+            {
+                state.handlerValues.put(handlerKey(rowIndex, columnIndex), value);
+                return null;
+            } else if (ColumnType.STRING == attr.cellType() || ColumnType.TEXT == attr.cellType()) {
+                String cellValue = Convert.toStr(value);
+                // 对于任何以表达式触发字符 =-+@开头的单元格，直接使用tab字符作为前缀，防止CSV注入。
+                if (StringUtils.startsWithAny(cellValue, FORMULA_STR)) {
+                    cellValue = RegExUtils.replaceFirst(cellValue, FORMULA_REGEX_STR, "\t$0");
                 }
-            }
-        }
-        return maxSubListSize;
-    }
-
-    /**
-     * 创建表格样式
-     *
-     * @param wb 工作薄对象
-     * @return 样式列表
-     */
-    private Map<String, CellStyle> createStyles(Workbook wb)
-    {
-        // 写入各条记录,每条记录对应excel表中的一行
-        Map<String, CellStyle> styles = new HashMap<String, CellStyle>();
-        CellStyle style = wb.createCellStyle();
-        style.setAlignment(HorizontalAlignment.CENTER);
-        style.setVerticalAlignment(VerticalAlignment.CENTER);
-        Font titleFont = wb.createFont();
-        titleFont.setFontName("Arial");
-        titleFont.setFontHeightInPoints((short) 16);
-        titleFont.setBold(true);
-        style.setFont(titleFont);
-        DataFormat dataFormat = wb.createDataFormat();
-        style.setDataFormat(dataFormat.getFormat("@"));
-        styles.put("title", style);
-
-        style = wb.createCellStyle();
-        style.setAlignment(HorizontalAlignment.CENTER);
-        style.setVerticalAlignment(VerticalAlignment.CENTER);
-        style.setBorderRight(BorderStyle.THIN);
-        style.setRightBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-        style.setBorderLeft(BorderStyle.THIN);
-        style.setLeftBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-        style.setBorderTop(BorderStyle.THIN);
-        style.setTopBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-        style.setBorderBottom(BorderStyle.THIN);
-        style.setBottomBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-        Font dataFont = wb.createFont();
-        dataFont.setFontName("Arial");
-        dataFont.setFontHeightInPoints((short) 10);
-        style.setFont(dataFont);
-        styles.put("data", style);
-
-        style = wb.createCellStyle();
-        style.setAlignment(HorizontalAlignment.CENTER);
-        style.setVerticalAlignment(VerticalAlignment.CENTER);
-        style.setDataFormat(dataFormat.getFormat("######0.00"));
-        Font totalFont = wb.createFont();
-        totalFont.setFontName("Arial");
-        totalFont.setFontHeightInPoints((short) 10);
-        style.setFont(totalFont);
-        styles.put("total", style);
-
-        styles.putAll(annotationHeaderStyles(wb, styles));
-
-        styles.putAll(annotationDataStyles(wb));
-
-        return styles;
-    }
-
-    /**
-     * 根据Excel注解创建表格头样式
-     *
-     * @param wb 工作薄对象
-     * @return 自定义样式列表
-     */
-    private Map<String, CellStyle> annotationHeaderStyles(Workbook wb, Map<String, CellStyle> styles)
-    {
-        Map<String, CellStyle> headerStyles = new HashMap<String, CellStyle>();
-        for (Object[] os : fields)
-        {
-            Excel excel = (Excel) os[1];
-            String key = StringUtils.format("header_{}_{}", excel.headerColor(), excel.headerBackgroundColor());
-            if (!headerStyles.containsKey(key))
-            {
-                CellStyle style = wb.createCellStyle();
-                style.cloneStyleFrom(styles.get("data"));
-                style.setAlignment(HorizontalAlignment.CENTER);
-                style.setVerticalAlignment(VerticalAlignment.CENTER);
-                style.setFillForegroundColor(excel.headerBackgroundColor().index);
-                style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-                Font headerFont = wb.createFont();
-                headerFont.setFontName("Arial");
-                headerFont.setFontHeightInPoints((short) 10);
-                headerFont.setBold(true);
-                headerFont.setColor(excel.headerColor().index);
-                style.setFont(headerFont);
-                // 设置表格头单元格文本形式
-                DataFormat dataFormat = wb.createDataFormat();
-                style.setDataFormat(dataFormat.getFormat("@"));
-                headerStyles.put(key, style);
-            }
-        }
-        return headerStyles;
-    }
-
-    /**
-     * 根据Excel注解创建表格列样式
-     *
-     * @param wb 工作薄对象
-     * @return 自定义样式列表
-     */
-    private Map<String, CellStyle> annotationDataStyles(Workbook wb)
-    {
-        Map<String, CellStyle> styles = new HashMap<String, CellStyle>();
-        for (Object[] os : fields)
-        {
-            Field field = (Field) os[0];
-            Excel excel = (Excel) os[1];
-            if (Collection.class.isAssignableFrom(field.getType()))
-            {
-                ParameterizedType pt = (ParameterizedType) field.getGenericType();
-                Class<?> subClass = (Class<?>) pt.getActualTypeArguments()[0];
-                List<Field> subFields = FieldUtils.getFieldsListWithAnnotation(subClass, Excel.class);
-                for (Field subField : subFields)
-                {
-                    Excel subExcel = subField.getAnnotation(Excel.class);
-                    annotationDataStyles(styles, subField, subExcel);
+                if (value instanceof Collection && StringUtils.equals("[]", cellValue)) {
+                    cellValue = StringUtils.EMPTY;
                 }
-            }
-            else
-            {
-                annotationDataStyles(styles, field, excel);
-            }
-        }
-        return styles;
-    }
-
-    /**
-     * 根据Excel注解创建表格列样式
-     *
-     * @param styles 自定义样式列表
-     * @param field  属性列信息
-     * @param excel  注解信息
-     */
-    public void annotationDataStyles(Map<String, CellStyle> styles, Field field, Excel excel)
-    {
-        String key = StringUtils.format("data_{}_{}_{}_{}_{}", excel.align(), excel.color(), excel.backgroundColor(), excel.cellType(), excel.wrapText());
-        if (!styles.containsKey(key))
-        {
-            CellStyle style = wb.createCellStyle();
-            style.setAlignment(excel.align());
-            style.setVerticalAlignment(VerticalAlignment.CENTER);
-            style.setBorderRight(BorderStyle.THIN);
-            style.setRightBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-            style.setBorderLeft(BorderStyle.THIN);
-            style.setLeftBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-            style.setBorderTop(BorderStyle.THIN);
-            style.setTopBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-            style.setBorderBottom(BorderStyle.THIN);
-            style.setBottomBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
-            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            style.setFillForegroundColor(excel.backgroundColor().getIndex());
-            style.setWrapText(excel.wrapText());
-            Font dataFont = wb.createFont();
-            dataFont.setFontName("Arial");
-            dataFont.setFontHeightInPoints((short) 10);
-            dataFont.setColor(excel.color().index);
-            style.setFont(dataFont);
-            if (ColumnType.TEXT == excel.cellType())
-            {
-                DataFormat dataFormat = wb.createDataFormat();
-                style.setDataFormat(dataFormat.getFormat("@"));
-            }
-            styles.put(key, style);
-        }
-    }
-
-    /**
-     * 创建单元格
-     */
-    public Cell createHeadCell(Excel attr, Row row, int column)
-    {
-        // 创建列
-        Cell cell = row.createCell(column);
-        // 写入列信息
-        cell.setCellValue(attr.name());
-        setDataValidation(attr, row, column);
-        cell.setCellStyle(styles.get(StringUtils.format("header_{}_{}", attr.headerColor(), attr.headerBackgroundColor())));
-        if (isSubList())
-        {
-            // 填充默认样式，防止合并单元格样式失效
-            sheet.setDefaultColumnStyle(column, styles.get(StringUtils.format("data_{}_{}_{}_{}_{}", attr.align(), attr.color(), attr.backgroundColor(), attr.cellType(), attr.wrapText())));
-            if (attr.needMerge())
-            {
-                sheet.addMergedRegion(new CellRangeAddress(rownum - 1, rownum, column, column));
-            }
-        }
-        return cell;
-    }
-
-    /**
-     * 设置单元格信息
-     *
-     * @param value 单元格值
-     * @param attr 注解相关
-     * @param cell 单元格信息
-     */
-    public void setCellVo(Object value, Excel attr, Cell cell)
-    {
-        if (ColumnType.STRING == attr.cellType() || ColumnType.TEXT == attr.cellType())
-        {
-            String cellValue = Convert.toStr(value);
-            // 对于任何以表达式触发字符 =-+@开头的单元格，直接使用tab字符作为前缀，防止CSV注入。
-            if (StringUtils.startsWithAny(cellValue, FORMULA_STR))
-            {
-                cellValue = RegExUtils.replaceFirst(cellValue, FORMULA_REGEX_STR, "\t$0");
-            }
-            if (value instanceof Collection && StringUtils.equals("[]", cellValue))
-            {
-                cellValue = StringUtils.EMPTY;
-            }
-            cell.setCellValue(StringUtils.isNull(cellValue) ? attr.defaultValue() : cellValue + attr.suffix());
-        }
-        else if (ColumnType.NUMERIC == attr.cellType())
-        {
-            if (StringUtils.isNotNull(value))
-            {
-                cell.setCellValue(StringUtils.contains(Convert.toStr(value), ".") ? Convert.toDouble(value) : Convert.toInt(value));
-            }
-        }
-        else if (ColumnType.IMAGE == attr.cellType())
-        {
-            ClientAnchor anchor = new XSSFClientAnchor(0, 0, 0, 0, (short) cell.getColumnIndex(), cell.getRow().getRowNum(), (short) (cell.getColumnIndex() + 1), cell.getRow().getRowNum() + 1);
-            String propertyValue = Convert.toStr(value);
-            if (StringUtils.isNotEmpty(propertyValue))
-            {
-                List<String> imagePaths = StringUtils.str2List(propertyValue, SEPARATOR);
-                for (String imagePath : imagePaths)
-                {
-                    byte[] data = ImageUtils.getImage(imagePath);
-                    getDrawingPatriarch(cell.getSheet()).createPicture(anchor, cell.getSheet().getWorkbook().addPicture(data, getImageType(data)));
+                return StringUtils.isNull(cellValue) ? attr.defaultValue() : cellValue + attr.suffix();
+            } else if (ColumnType.NUMERIC == attr.cellType()) {
+                if (StringUtils.isNotNull(value)) {
+                    return StringUtils.contains(Convert.toStr(value), ".") ? (Object) Convert.toDouble(value)
+                            : (Object) Convert.toInt(value);
                 }
-            }
-        }
-    }
-
-    /**
-     * 获取画布
-     */
-    public static Drawing<?> getDrawingPatriarch(Sheet sheet)
-    {
-        if (sheet.getDrawingPatriarch() == null)
-        {
-            sheet.createDrawingPatriarch();
-        }
-        return sheet.getDrawingPatriarch();
-    }
-
-    /**
-     * 获取图片类型,设置图片插入类型
-     */
-    public int getImageType(byte[] value)
-    {
-        String type = FileTypeUtils.getFileExtendName(value);
-        if ("JPG".equalsIgnoreCase(type))
-        {
-            return Workbook.PICTURE_TYPE_JPEG;
-        }
-        else if ("PNG".equalsIgnoreCase(type))
-        {
-            return Workbook.PICTURE_TYPE_PNG;
-        }
-        return Workbook.PICTURE_TYPE_JPEG;
-    }
-
-    /**
-     * 创建表格样式
-     */
-    public void setDataValidation(Excel attr, Row row, int column)
-    {
-        if (attr.name().indexOf("注：") >= 0)
-        {
-            sheet.setColumnWidth(column, 6000);
-        }
-        else
-        {
-            // 设置列宽
-            sheet.setColumnWidth(column, (int) ((attr.width() + 0.72) * 256));
-        }
-        if (StringUtils.isNotEmpty(attr.prompt()) || attr.combo().length > 0 || attr.comboReadDict())
-        {
-            String[] comboArray = attr.combo();
-            if (attr.comboReadDict())
-            {
-                if (!sysDictMap.containsKey("combo_" + attr.dictCategory()))
-                {
-                    String labels = DictUtils.getDictLabels(attr.dictCategory());
-                    sysDictMap.put("combo_" + attr.dictCategory(), labels);
-                }
-                String val = sysDictMap.get("combo_" + attr.dictCategory());
-                comboArray = StringUtils.split(val, DictUtils.SEPARATOR);
-            }
-            if (comboArray.length > 15 || StringUtils.join(comboArray).length() > 255)
-            {
-                // 如果下拉数大于15或字符串长度大于255，则使用一个新sheet存储，避免生成的模板下拉值获取不到
-                setXSSFValidationWithHidden(sheet, comboArray, attr.prompt(), 1, 100, column, column);
-            }
-            else
-            {
-                // 提示信息或只能选择不能输入的列内容.
-                setPromptOrValidation(sheet, comboArray, attr.prompt(), 1, 100, column, column);
-            }
-        }
-    }
-
-    /**
-     * 添加单元格
-     */
-    public Cell addCell(Excel attr, Row row, T vo, Field field, int column)
-    {
-        Cell cell = null;
-        try
-        {
-            // 设置行高
-            row.setHeight(maxHeight);
-            // 根据Excel中设置情况决定是否导出,有些情况需要保持为空,希望用户填写这一列.
-            if (attr.isExport())
-            {
-                // 创建cell
-                cell = row.createCell(column);
-                if (isSubListValue(vo) && getListCellValue(vo) > 1 && attr.needMerge())
-                {
-                    if (subMergedLastRowNum >= subMergedFirstRowNum)
-                    {
-                        sheet.addMergedRegion(new CellRangeAddress(subMergedFirstRowNum, subMergedLastRowNum, column, column));
-                    }
-                }
-                cell.setCellStyle(styles.get(StringUtils.format("data_{}_{}_{}_{}_{}", attr.align(), attr.color(), attr.backgroundColor(), attr.cellType(), attr.wrapText())));
-
-                // 用于读取对象中的属性
-                Object value = getTargetValue(vo, field, attr);
-                String dateFormat = attr.dateFormat();
-                String readConverterExp = attr.readConverterExp();
-                String separator = attr.separator();
-                String dictCategory = attr.dictCategory();
-                if (StringUtils.isNotEmpty(dateFormat) && StringUtils.isNotNull(value))
-                {
-                    cell.setCellStyle(createCellStyle(cell.getCellStyle(), dateFormat));
-                    cell.setCellValue(parseDateToStr(dateFormat, value));
-                }
-                else if (StringUtils.isNotEmpty(readConverterExp) && StringUtils.isNotNull(value))
-                {
-                    cell.setCellValue(convertByExp(Convert.toStr(value), readConverterExp, separator));
-                } else if (StringUtils.isNotEmpty(dictCategory) && StringUtils.isNotNull(value))
-                {
-                    if (!sysDictMap.containsKey(dictCategory + value))
-                    {
-                        String lable = convertDictByExp(Convert.toStr(value), dictCategory, separator);
-                        sysDictMap.put(dictCategory + value, lable);
-                    }
-                    cell.setCellValue(sysDictMap.get(dictCategory + value));
-                }
-                else if (value instanceof BigDecimal && -1 != attr.scale())
-                {
-                    cell.setCellValue((((BigDecimal) value).setScale(attr.scale(), attr.roundingMode())).doubleValue());
-                }
-                else if (!attr.handler().equals(ExcelHandlerAdapter.class))
-                {
-                    cell.setCellValue(dataFormatHandlerAdapter(value, attr, cell));
-                }
-                else
-                {
-                    // 设置列类型
-                    setCellVo(value, attr, cell);
-                }
-                addStatisticsData(column, Convert.toStr(value), attr);
+            } else if (ColumnType.IMAGE == attr.cellType()) {
+                state.handlerValues.put(handlerKey(rowIndex, columnIndex), value);
             }
         }
         catch (Exception e)
         {
             log.error("导出Excel失败{}", e);
         }
-        return cell;
+        return null;
     }
 
     /**
-     * 使用自定义格式，同时避免样式污染
-     *
-     * @param cellStyle 从此样式复制
-     * @param format 格式匹配的字符串
-     * @return 格式化后CellStyle对象
+     * 合计统计信息
      */
-    private CellStyle createCellStyle(CellStyle cellStyle, String format)
-    {
-        String key = cellStyle.getIndex() + "|" + format;
-        CellStyle cached = cellStyleCache.get(key);
-        if (cached != null)
-        {
-            return cached;
-        }
-        CellStyle style = wb.createCellStyle();
-        style.cloneStyleFrom(cellStyle);
-        style.setDataFormat(wb.getCreationHelper().createDataFormat().getFormat(format));
-        cellStyleCache.put(key, style);
-        return style;
-    }
-
-    /**
-     * 设置 POI XSSFSheet 单元格提示或选择框
-     *
-     * @param sheet 表单
-     * @param textlist 下拉框显示的内容
-     * @param promptContent 提示内容
-     * @param firstRow 开始行
-     * @param endRow 结束行
-     * @param firstCol 开始列
-     * @param endCol 结束列
-     */
-    public void setPromptOrValidation(Sheet sheet, String[] textlist, String promptContent, int firstRow, int endRow,
-            int firstCol, int endCol)
-    {
-        DataValidationHelper helper = sheet.getDataValidationHelper();
-        DataValidationConstraint constraint = textlist.length > 0 ? helper.createExplicitListConstraint(textlist) : helper.createCustomConstraint("DD1");
-        CellRangeAddressList regions = new CellRangeAddressList(firstRow, endRow, firstCol, endCol);
-        DataValidation dataValidation = helper.createValidation(constraint, regions);
-        if (StringUtils.isNotEmpty(promptContent))
-        {
-            // 如果设置了提示信息则鼠标放上去提示
-            dataValidation.createPromptBox("", promptContent);
-            dataValidation.setShowPromptBox(true);
-        }
-        // 处理Excel兼容性问题
-        if (dataValidation instanceof XSSFDataValidation)
-        {
-            dataValidation.setSuppressDropDownArrow(true);
-            dataValidation.setShowErrorBox(true);
-        }
-        else
-        {
-            dataValidation.setSuppressDropDownArrow(false);
-        }
-        sheet.addValidationData(dataValidation);
-    }
-
-    /**
-     * 设置某些列的值只能输入预制的数据,显示下拉框（兼容超出一定数量的下拉框）.
-     *
-     * @param sheet 要设置的sheet.
-     * @param textlist 下拉框显示的内容
-     * @param promptContent 提示内容
-     * @param firstRow 开始行
-     * @param endRow 结束行
-     * @param firstCol 开始列
-     * @param endCol 结束列
-     */
-    public void setXSSFValidationWithHidden(Sheet sheet, String[] textlist, String promptContent, int firstRow, int endRow, int firstCol, int endCol)
-    {
-        String hideSheetName = "combo_" + firstCol + "_" + endCol;
-        Sheet hideSheet = null;
-        String hideSheetDataName = hideSheetName + "_data";
-        Name name = wb.getName(hideSheetDataName);
-        if (name != null)
-        {
-            // 名称已存在，尝试从名称的引用中找到sheet名称
-            String refersToFormula = name.getRefersToFormula();
-            if (StringUtils.isNotEmpty(refersToFormula) && refersToFormula.contains("!"))
-            {
-                String sheetNameFromFormula = refersToFormula.substring(0, refersToFormula.indexOf("!"));
-                hideSheet = wb.getSheet(sheetNameFromFormula);
+    private void addStatisticsData(SheetState state, Integer index, Object value, Excel entity) {
+        if (entity != null && entity.isStatistics()) {
+            double temp = 0D;
+            try {
+                temp = Double.valueOf(Convert.toStr(value));
+            } catch (NumberFormatException e) {
             }
+            Double current = state.statistics.get(index);
+            state.statistics.put(index, (current == null ? 0D : current) + temp);
         }
+    }
 
-        if (hideSheet == null)
-        {
-            hideSheet = wb.createSheet(hideSheetName); // 用于存储 下拉菜单数据
-            for (int i = 0; i < textlist.length; i++)
-            {
-                hideSheet.createRow(i).createCell(0).setCellValue(textlist[i]);
-            }
-            // 创建名称，可被其他单元格引用
-            name = wb.createName();
-            name.setNameName(hideSheetDataName);
-            name.setRefersToFormula(hideSheetName + "!$A$1:$A$" + textlist.length);
-        }
-
-        DataValidationHelper helper = sheet.getDataValidationHelper();
-        // 加载下拉列表内容
-        DataValidationConstraint constraint = helper.createFormulaListConstraint(hideSheetDataName);
-        // 设置数据有效性加载在哪个单元格上,四个参数分别是：起始行、终止行、起始列、终止列
-        CellRangeAddressList regions = new CellRangeAddressList(firstRow, endRow, firstCol, endCol);
-        // 数据有效性对象
-        DataValidation dataValidation = helper.createValidation(constraint, regions);
-        if (StringUtils.isNotEmpty(promptContent))
-        {
-            // 如果设置了提示信息则鼠标放上去提示
-            dataValidation.createPromptBox("", promptContent);
-            dataValidation.setShowPromptBox(true);
-        }
-        // 处理Excel兼容性问题
-        if (dataValidation instanceof XSSFDataValidation)
-        {
-            dataValidation.setSuppressDropDownArrow(true);
-            dataValidation.setShowErrorBox(true);
-        }
-        else
-        {
-            dataValidation.setSuppressDropDownArrow(false);
-        }
-
-        sheet.addValidationData(dataValidation);
-        // 设置hiddenSheet隐藏
-        wb.setSheetHidden(wb.getSheetIndex(hideSheet), true);
+    /**
+     * 处理器/图片单元格原始值缓存键
+     */
+    private static String handlerKey(int rowIndex, int columnIndex) {
+        return rowIndex + "_" + columnIndex;
     }
 
     /**
@@ -1500,63 +1048,24 @@ public class ExcelUtil<T>
      */
     public String dataFormatHandlerAdapter(Object value, Excel excel, Cell cell)
     {
+        return dataFormatHandlerAdapter(value, excel, cell, this.wb);
+    }
+
+    /**
+     * 数据处理器（指定工作簿，导出时由 Fesod 上下文提供）
+     */
+    private String dataFormatHandlerAdapter(Object value, Excel excel, Cell cell, Workbook workbook) {
         try
         {
             Object instance = excel.handler().newInstance();
             Method formatMethod = excel.handler().getMethod("format", Object.class, String[].class, Cell.class, Workbook.class);
-            value = formatMethod.invoke(instance, value, excel.args(), cell, this.wb);
+            value = formatMethod.invoke(instance, value, excel.args(), cell, workbook);
         }
         catch (Exception e)
         {
             log.error("不能格式化数据 " + excel.handler(), e.getMessage());
         }
         return Convert.toStr(value);
-    }
-
-    /**
-     * 合计统计信息
-     */
-    private void addStatisticsData(Integer index, String text, Excel entity)
-    {
-        if (entity != null && entity.isStatistics())
-        {
-            Double temp = 0D;
-            if (!statistics.containsKey(index))
-            {
-                statistics.put(index, temp);
-            }
-            try
-            {
-                temp = Double.valueOf(text);
-            }
-            catch (NumberFormatException e)
-            {
-            }
-            statistics.put(index, statistics.get(index) + temp);
-        }
-    }
-
-    /**
-     * 创建统计行
-     */
-    public void addStatisticsRow()
-    {
-        if (statistics.size() > 0)
-        {
-            Row row = sheet.createRow(sheet.getLastRowNum() + 1);
-            Set<Integer> keys = statistics.keySet();
-            Cell cell = row.createCell(0);
-            cell.setCellStyle(styles.get("total"));
-            cell.setCellValue("合计");
-
-            for (Integer key : keys)
-            {
-                cell = row.createCell(key);
-                cell.setCellStyle(styles.get("total"));
-                cell.setCellValue(statistics.get(key));
-            }
-            statistics.clear();
-        }
     }
 
     /**
@@ -1592,7 +1101,7 @@ public class ExcelUtil<T>
      * @return 最终的属性值
      * @throws Exception
      */
-    private Object getTargetValue(T vo, Field field, Excel excel) throws Exception
+    private Object getTargetValue(Object vo, Field field, Excel excel) throws Exception
     {
         field.setAccessible(true);
         Object o = field.get(vo);
@@ -1748,35 +1257,6 @@ public class ExcelUtil<T>
             maxHeight = Math.max(maxHeight, excel.height());
         }
         return (short) (maxHeight * 20);
-    }
-
-    /**
-     * 创建一个工作簿
-     */
-    public void createWorkbook()
-    {
-        this.wb = new SXSSFWorkbook(500);
-        this.sheet = wb.createSheet();
-        wb.setSheetName(0, sheetName);
-        this.styles = createStyles(wb);
-    }
-
-    /**
-     * 创建工作表
-     *
-     * @param sheetNo sheet数量
-     * @param index 序号
-     */
-    public void createSheet(int sheetNo, int index)
-    {
-        // 设置工作表的名称.
-        if (sheetNo > 1 && index > 0)
-        {
-            this.sheet = wb.createSheet();
-            this.createTitle();
-            int actualIndex = wb.getSheetIndex(this.sheet);
-            wb.setSheetName(actualIndex, sheetName + index);
-        }
     }
 
     /**
@@ -1962,14 +1442,6 @@ public class ExcelUtil<T>
     }
 
     /**
-     * 是否有对象的子列表，集合不为空
-     */
-    public boolean isSubListValue(T vo)
-    {
-        return !StringUtils.isEmpty(subFieldsMap) && getListCellValue(vo) > 0;
-    }
-
-    /**
      * 获取集合的值
      */
     public int getListCellValue(Object obj)
@@ -1995,6 +1467,27 @@ public class ExcelUtil<T>
     }
 
     /**
+     * 获取子列表最大数
+     */
+    private int getCurrentMaxSubListSize(T vo) {
+        int maxSubListSize = 1;
+        for (Object[] os : fields) {
+            Field field = (Field) os[0];
+            if (Collection.class.isAssignableFrom(field.getType())) {
+                try {
+                    Collection<?> subList = (Collection<?>) getTargetValue(vo, field, (Excel) os[1]);
+                    if (subList != null && !subList.isEmpty()) {
+                        maxSubListSize = Math.max(maxSubListSize, subList.size());
+                    }
+                } catch (Exception e) {
+                    log.error("获取集合大小失败", e);
+                }
+            }
+        }
+        return maxSubListSize;
+    }
+
+    /**
      * 获取对象的子列表方法
      *
      * @param name 名称
@@ -2016,5 +1509,494 @@ public class ExcelUtil<T>
             log.error("获取对象异常{}", e.getMessage());
         }
         return method;
+    }
+
+    /**
+     * 获取图片类型,设置图片插入类型
+     */
+    public int getImageType(byte[] value) {
+        String type = FileTypeUtils.getFileExtendName(value);
+        if ("JPG".equalsIgnoreCase(type)) {
+            return Workbook.PICTURE_TYPE_JPEG;
+        } else if ("PNG".equalsIgnoreCase(type)) {
+            return Workbook.PICTURE_TYPE_PNG;
+        }
+        return Workbook.PICTURE_TYPE_JPEG;
+    }
+
+    /**
+     * 获取画布
+     */
+    public static Drawing<?> getDrawingPatriarch(Sheet sheet) {
+        if (sheet.getDrawingPatriarch() == null) {
+            sheet.createDrawingPatriarch();
+        }
+        return sheet.getDrawingPatriarch();
+    }
+
+    /**
+     * 在单元格内绘制图片（图片地址以逗号分隔）
+     */
+    private void drawImage(Cell cell, Object value) {
+        String propertyValue = Convert.toStr(value);
+        if (StringUtils.isEmpty(propertyValue)) {
+            return;
+        }
+        List<String> imagePaths = StringUtils.str2List(propertyValue, SEPARATOR);
+        for (String imagePath : imagePaths) {
+            byte[] data = ImageUtils.getImage(imagePath);
+            if (data == null) {
+                continue;
+            }
+            ClientAnchor anchor = new XSSFClientAnchor(0, 0, 0, 0, cell.getColumnIndex(), cell.getRowIndex(),
+                    cell.getColumnIndex() + 1, cell.getRowIndex() + 1);
+            getDrawingPatriarch(cell.getSheet()).createPicture(anchor,
+                    cell.getSheet().getWorkbook().addPicture(data, getImageType(data)));
+        }
+    }
+
+    /**
+     * 按工作簿准备样式缓存
+     */
+    private void prepareStyles(Workbook workbook) {
+        if (this.styleWorkbook != workbook) {
+            this.styleWorkbook = workbook;
+            this.styles = new HashMap<String, CellStyle>();
+        }
+    }
+
+    /**
+     * 标题样式
+     */
+    private CellStyle titleStyle(Workbook workbook) {
+        prepareStyles(workbook);
+        CellStyle style = styles.get("title");
+        if (style == null) {
+            style = workbook.createCellStyle();
+            style.setAlignment(HorizontalAlignment.CENTER);
+            style.setVerticalAlignment(VerticalAlignment.CENTER);
+            Font titleFont = workbook.createFont();
+            titleFont.setFontName("Arial");
+            titleFont.setFontHeightInPoints((short) 16);
+            titleFont.setBold(true);
+            style.setFont(titleFont);
+            style.setDataFormat(workbook.createDataFormat().getFormat("@"));
+            styles.put("title", style);
+        }
+        return style;
+    }
+
+    /**
+     * 合计行样式
+     */
+    private CellStyle totalStyle(Workbook workbook) {
+        prepareStyles(workbook);
+        CellStyle style = styles.get("total");
+        if (style == null) {
+            style = workbook.createCellStyle();
+            style.setAlignment(HorizontalAlignment.CENTER);
+            style.setVerticalAlignment(VerticalAlignment.CENTER);
+            style.setDataFormat(workbook.createDataFormat().getFormat("######0.00"));
+            Font totalFont = workbook.createFont();
+            totalFont.setFontName("Arial");
+            totalFont.setFontHeightInPoints((short) 10);
+            style.setFont(totalFont);
+            styles.put("total", style);
+        }
+        return style;
+    }
+
+    /**
+     * 表头样式
+     */
+    private CellStyle headerStyle(Workbook workbook, Excel attr) {
+        prepareStyles(workbook);
+        String key = StringUtils.format("header_{}_{}", attr.headerColor(), attr.headerBackgroundColor());
+        CellStyle style = styles.get(key);
+        if (style == null) {
+            style = workbook.createCellStyle();
+            style.setAlignment(HorizontalAlignment.CENTER);
+            style.setVerticalAlignment(VerticalAlignment.CENTER);
+            setThinBorders(style);
+            style.setFillForegroundColor(attr.headerBackgroundColor().index);
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            Font headerFont = workbook.createFont();
+            headerFont.setFontName("Arial");
+            headerFont.setFontHeightInPoints((short) 10);
+            headerFont.setBold(true);
+            headerFont.setColor(attr.headerColor().index);
+            style.setFont(headerFont);
+            // 设置表格头单元格文本形式
+            style.setDataFormat(workbook.createDataFormat().getFormat("@"));
+            styles.put(key, style);
+        }
+        return style;
+    }
+
+    /**
+     * 数据样式键
+     */
+    private String dataStyleKey(Excel attr) {
+        return StringUtils.format("data_{}_{}_{}_{}_{}", attr.align(), attr.color(), attr.backgroundColor(),
+                attr.cellType(), attr.wrapText());
+    }
+
+    /**
+     * 数据样式
+     */
+    private CellStyle dataStyle(Workbook workbook, Excel attr) {
+        prepareStyles(workbook);
+        String key = dataStyleKey(attr);
+        CellStyle style = styles.get(key);
+        if (style == null) {
+            style = workbook.createCellStyle();
+            style.setAlignment(attr.align());
+            style.setVerticalAlignment(VerticalAlignment.CENTER);
+            setThinBorders(style);
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            style.setFillForegroundColor(attr.backgroundColor().getIndex());
+            style.setWrapText(attr.wrapText());
+            Font dataFont = workbook.createFont();
+            dataFont.setFontName("Arial");
+            dataFont.setFontHeightInPoints((short) 10);
+            dataFont.setColor(attr.color().index);
+            style.setFont(dataFont);
+            if (ColumnType.TEXT == attr.cellType()) {
+                style.setDataFormat(workbook.createDataFormat().getFormat("@"));
+            }
+            styles.put(key, style);
+        }
+        return style;
+    }
+
+    /**
+     * 日期格式数据样式（克隆基础数据样式并追加日期格式）
+     */
+    private CellStyle dateStyle(Workbook workbook, Excel attr) {
+        prepareStyles(workbook);
+        String key = dataStyleKey(attr) + "|" + attr.dateFormat();
+        CellStyle style = styles.get(key);
+        if (style == null) {
+            style = workbook.createCellStyle();
+            style.cloneStyleFrom(dataStyle(workbook, attr));
+            style.setDataFormat(workbook.createDataFormat().getFormat(attr.dateFormat()));
+            styles.put(key, style);
+        }
+        return style;
+    }
+
+    /**
+     * 设置细灰色边框
+     */
+    private void setThinBorders(CellStyle style) {
+        style.setBorderRight(BorderStyle.THIN);
+        style.setRightBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
+        style.setBorderLeft(BorderStyle.THIN);
+        style.setLeftBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
+        style.setBorderTop(BorderStyle.THIN);
+        style.setTopBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
+        style.setBorderBottom(BorderStyle.THIN);
+        style.setBottomBorderColor(IndexedColors.GREY_50_PERCENT.getIndex());
+    }
+
+    /**
+     * 设置列宽与单元格提示/下拉框
+     */
+    private void applyColumnValidation(Workbook workbook, Sheet sheet, Excel attr, int column) {
+        if (attr.name().indexOf("注：") >= 0) {
+            sheet.setColumnWidth(column, 6000);
+        } else {
+            // 设置列宽
+            sheet.setColumnWidth(column, (int) ((attr.width() + 0.72) * 256));
+        }
+        if (StringUtils.isNotEmpty(attr.prompt()) || attr.combo().length > 0 || attr.comboReadDict()) {
+            String[] comboArray = attr.combo();
+            if (attr.comboReadDict()) {
+                if (!sysDictMap.containsKey("combo_" + attr.dictCategory())) {
+                    String labels = DictUtils.getDictLabels(attr.dictCategory());
+                    sysDictMap.put("combo_" + attr.dictCategory(), labels);
+                }
+                String val = sysDictMap.get("combo_" + attr.dictCategory());
+                comboArray = StringUtils.split(val, DictUtils.SEPARATOR);
+            }
+            if (comboArray.length > 15 || StringUtils.join(comboArray).length() > 255) {
+                // 如果下拉数大于15或字符串长度大于255，则使用一个新sheet存储，避免生成的模板下拉值获取不到
+                setXSSFValidationWithHidden(workbook, sheet, comboArray, attr.prompt(), 1, 100, column, column);
+            } else {
+                // 提示信息或只能选择不能输入的列内容.
+                setPromptOrValidation(sheet, comboArray, attr.prompt(), 1, 100, column, column);
+            }
+        }
+    }
+
+    /**
+     * 设置 POI XSSFSheet 单元格提示或选择框
+     *
+     * @param sheet         表单
+     * @param textlist      下拉框显示的内容
+     * @param promptContent 提示内容
+     * @param firstRow      开始行
+     * @param endRow        结束行
+     * @param firstCol      开始列
+     * @param endCol        结束列
+     */
+    public void setPromptOrValidation(Sheet sheet, String[] textlist, String promptContent, int firstRow, int endRow,
+                                      int firstCol, int endCol) {
+        DataValidationHelper helper = sheet.getDataValidationHelper();
+        DataValidationConstraint constraint = textlist.length > 0 ? helper.createExplicitListConstraint(textlist) : helper.createCustomConstraint("DD1");
+        CellRangeAddressList regions = new CellRangeAddressList(firstRow, endRow, firstCol, endCol);
+        DataValidation dataValidation = helper.createValidation(constraint, regions);
+        if (StringUtils.isNotEmpty(promptContent)) {
+            // 如果设置了提示信息则鼠标放上去提示
+            dataValidation.createPromptBox("", promptContent);
+            dataValidation.setShowPromptBox(true);
+        }
+        // 处理Excel兼容性问题
+        if (dataValidation instanceof XSSFDataValidation) {
+            dataValidation.setSuppressDropDownArrow(true);
+            dataValidation.setShowErrorBox(true);
+        } else {
+            dataValidation.setSuppressDropDownArrow(false);
+        }
+        sheet.addValidationData(dataValidation);
+    }
+
+    /**
+     * 设置某些列的值只能输入预制的数据,显示下拉框（兼容超出一定数量的下拉框）.
+     *
+     * @param workbook      工作簿
+     * @param sheet         要设置的sheet.
+     * @param textlist      下拉框显示的内容
+     * @param promptContent 提示内容
+     * @param firstRow      开始行
+     * @param endRow        结束行
+     * @param firstCol      开始列
+     * @param endCol        结束列
+     */
+    private void setXSSFValidationWithHidden(Workbook workbook, Sheet sheet, String[] textlist, String promptContent,
+                                             int firstRow, int endRow, int firstCol, int endCol) {
+        String hideSheetName = "combo_" + firstCol + "_" + endCol;
+        String hideSheetDataName = hideSheetName + "_data";
+        Sheet hideSheet = workbook.getSheet(hideSheetName);
+        if (hideSheet == null) {
+            hideSheet = workbook.createSheet(hideSheetName); // 用于存储 下拉菜单数据
+            for (int i = 0; i < textlist.length; i++) {
+                hideSheet.createRow(i).createCell(0).setCellValue(textlist[i]);
+            }
+            // 创建名称，可被其他单元格引用
+            if (workbook.getName(hideSheetDataName) == null) {
+                Name name = workbook.createName();
+                name.setNameName(hideSheetDataName);
+                name.setRefersToFormula(hideSheetName + "!$A$1:$A$" + textlist.length);
+            }
+        }
+
+        DataValidationHelper helper = sheet.getDataValidationHelper();
+        // 加载下拉列表内容
+        DataValidationConstraint constraint = helper.createFormulaListConstraint(hideSheetDataName);
+        // 设置数据有效性加载在哪个单元格上,四个参数分别是：起始行、终止行、起始列、终止列
+        CellRangeAddressList regions = new CellRangeAddressList(firstRow, endRow, firstCol, endCol);
+        // 数据有效性对象
+        DataValidation dataValidation = helper.createValidation(constraint, regions);
+        if (StringUtils.isNotEmpty(promptContent)) {
+            // 如果设置了提示信息则鼠标放上去提示
+            dataValidation.createPromptBox("", promptContent);
+            dataValidation.setShowPromptBox(true);
+        }
+        // 处理Excel兼容性问题
+        if (dataValidation instanceof XSSFDataValidation) {
+            dataValidation.setSuppressDropDownArrow(true);
+            dataValidation.setShowErrorBox(true);
+        } else {
+            dataValidation.setSuppressDropDownArrow(false);
+        }
+
+        sheet.addValidationData(dataValidation);
+        // 设置hiddenSheet隐藏
+        workbook.setSheetHidden(workbook.getSheetIndex(hideSheet), true);
+    }
+
+    /**
+     * 列描述
+     */
+    private static class ColumnMeta {
+        /**
+         * 注解
+         */
+        private Excel attr;
+
+        /**
+         * 字段（子列表列为子字段）
+         */
+        private Field field;
+
+        /**
+         * 表头名称（列优先，一行或两行）
+         */
+        private final List<String> headNames = new ArrayList<String>();
+    }
+
+    /**
+     * 当前 Sheet 的导出状态
+     */
+    private static class SheetState {
+        /**
+         * 列信息
+         */
+        private final List<ColumnMeta> columns = new ArrayList<ColumnMeta>();
+
+        /**
+         * 每一行表头对应的注解
+         */
+        private final List<List<Excel>> headAttrs = new ArrayList<List<Excel>>();
+
+        /**
+         * 合并区域（表头合并与数据合并）
+         */
+        private final List<CellRangeAddress> mergedRegions = new ArrayList<CellRangeAddress>();
+
+        /**
+         * 处理器/图片单元格原始值（key: 行_列）
+         */
+        private final Map<String, Object> handlerValues = new HashMap<String, Object>();
+
+        /**
+         * 统计信息（列 -> 合计值）
+         */
+        private final Map<Integer, Double> statistics = new HashMap<Integer, Double>();
+
+        /**
+         * 是否为子列表导出
+         */
+        private boolean subList;
+
+        /**
+         * 标题
+         */
+        private String title;
+
+        /**
+         * 表头行数
+         */
+        private int headRowCount;
+
+        /**
+         * 数据起始行
+         */
+        private int dataStartRow;
+
+        /**
+         * 合计行行号（无合计时为-1）
+         */
+        private int statsRowIndex = -1;
+
+        /**
+         * 数据行高度
+         */
+        private short maxHeight;
+    }
+
+    /**
+     * Fesod 写出处理器：负责标题、列宽、数据校验、合并区域、表头与数据样式、处理器与图片
+     */
+    private static class ExportWriteHandler implements SheetWriteHandler, RowWriteHandler, CellWriteHandler {
+        private final ExcelUtil<?> util;
+
+        private final SheetState state;
+
+        private ExportWriteHandler(ExcelUtil<?> util, SheetState state) {
+            this.util = util;
+            this.state = state;
+        }
+
+        @Override
+        public void afterSheetCreate(SheetWriteHandlerContext context) {
+            Workbook workbook = context.getWriteWorkbookHolder().getWorkbook();
+            Sheet sheet = context.getWriteSheetHolder().getSheet();
+            util.prepareStyles(workbook);
+            // 标题行
+            if (StringUtils.isNotEmpty(state.title)) {
+                Row titleRow = sheet.createRow(0);
+                titleRow.setHeightInPoints(30);
+                Cell titleCell = titleRow.createCell(0);
+                titleCell.setCellStyle(util.titleStyle(workbook));
+                titleCell.setCellValue(state.title);
+            }
+            // 列宽、提示/下拉框与子列表默认列样式
+            for (int i = 0; i < state.columns.size(); i++) {
+                ColumnMeta column = state.columns.get(i);
+                util.applyColumnValidation(workbook, sheet, column.attr, i);
+                if (state.subList) {
+                    // 填充默认样式，防止合并单元格样式失效
+                    sheet.setDefaultColumnStyle(i, util.dataStyle(workbook, column.attr));
+                }
+            }
+            // 标题合并
+            if (StringUtils.isNotEmpty(state.title) && !state.columns.isEmpty()) {
+                sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, state.columns.size() - 1));
+            }
+            // 表头与数据合并
+            for (CellRangeAddress region : state.mergedRegions) {
+                sheet.addMergedRegion(region);
+            }
+        }
+
+        @Override
+        public void afterRowCreate(RowWriteHandlerContext context) {
+            if (!Boolean.TRUE.equals(context.getHead())) {
+                Integer rowIndex = context.getRowIndex();
+                if (state.statsRowIndex < 0 || rowIndex == null || rowIndex.intValue() != state.statsRowIndex) {
+                    context.getRow().setHeight(state.maxHeight);
+                }
+            }
+        }
+
+        @Override
+        public void afterCellDispose(CellWriteHandlerContext context) {
+            Cell cell = context.getCell();
+            Integer rowIndex = context.getRowIndex();
+            Integer columnIndex = context.getColumnIndex();
+            if (cell == null || rowIndex == null || columnIndex == null) {
+                return;
+            }
+            Workbook workbook = context.getWriteWorkbookHolder().getWorkbook();
+            // 表头样式
+            if (Boolean.TRUE.equals(context.getHead())) {
+                Integer relativeRowIndex = context.getRelativeRowIndex();
+                if (relativeRowIndex != null && relativeRowIndex < state.headAttrs.size()) {
+                    List<Excel> attrs = state.headAttrs.get(relativeRowIndex);
+                    if (columnIndex < attrs.size()) {
+                        cell.setCellStyle(util.headerStyle(workbook, attrs.get(columnIndex)));
+                    }
+                }
+                return;
+            }
+            if (columnIndex >= state.columns.size()) {
+                return;
+            }
+            // 合计行样式
+            if (state.statsRowIndex >= 0 && rowIndex.intValue() == state.statsRowIndex) {
+                if (columnIndex == 0 || state.statistics.containsKey(columnIndex)) {
+                    cell.setCellStyle(util.totalStyle(workbook));
+                }
+                return;
+            }
+            ColumnMeta column = state.columns.get(columnIndex);
+            Excel attr = column.attr;
+            if (!attr.isExport()) {
+                return;
+            }
+            cell.setCellStyle(StringUtils.isNotEmpty(attr.dateFormat()) ? util.dateStyle(workbook, attr)
+                    : util.dataStyle(workbook, attr));
+            String key = handlerKey(rowIndex, columnIndex);
+            if (ColumnType.IMAGE == attr.cellType()) {
+                util.drawImage(cell, state.handlerValues.get(key));
+            } else if (!attr.handler().equals(ExcelHandlerAdapter.class)) {
+                String value = util.dataFormatHandlerAdapter(state.handlerValues.get(key), attr, cell, workbook);
+                if (value != null) {
+                    cell.setCellValue(value);
+                }
+            }
+        }
     }
 }
