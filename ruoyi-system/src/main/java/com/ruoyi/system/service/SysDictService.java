@@ -1,7 +1,6 @@
 package com.ruoyi.system.service;
 
 import com.mybatisflex.core.paginate.Page;
-import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.system.dto.SysDictCreateDto;
 import com.ruoyi.system.dto.SysDictUpdateDto;
 import com.ruoyi.system.query.SysDictQuery;
@@ -55,7 +54,7 @@ public interface SysDictService {
      * @param dictCategory 字典类别
      * @return 字典数据列表
      */
-    List<SysDictData> getDictDataByCategory(String dictCategory);
+    List<SysDictVo> getDictDataByCategory(String dictCategory);
 
     /**
      * 查询所有字典类别（用于选择框）

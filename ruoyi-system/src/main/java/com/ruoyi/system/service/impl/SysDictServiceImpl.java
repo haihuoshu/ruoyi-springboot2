@@ -3,9 +3,7 @@ package com.ruoyi.system.service.impl;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
-import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.exception.ServiceException;
-import com.ruoyi.common.utils.DictUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.converter.SysDictConverter;
 import com.ruoyi.system.dto.SysDictCreateDto;
@@ -14,6 +12,7 @@ import com.ruoyi.system.entity.SysDict;
 import com.ruoyi.system.mapper.SysDictMapper;
 import com.ruoyi.system.query.SysDictQuery;
 import com.ruoyi.system.service.SysDictService;
+import com.ruoyi.system.utils.DictUtils;
 import com.ruoyi.system.vo.SysDictVo;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
@@ -116,8 +115,10 @@ public class SysDictServiceImpl implements SysDictService {
      */
     @Override
     @Cacheable(cacheNames = CacheConstants.SYS_DICT_CACHE_NAME, key = "#dictCategory")
-    public List<SysDictData> getDictDataByCategory(String dictCategory) {
-        return sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(dictCategory));
+    public List<SysDictVo> getDictDataByCategory(String dictCategory) {
+        return sysDictMapper.selectDataListByCategory(dictCategory).stream()
+                .map(sysDictConverter::toVo)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -379,9 +380,8 @@ public class SysDictServiceImpl implements SysDictService {
                 .collect(Collectors.groupingBy(SysDict::getDictCategory));
 
         for (Map.Entry<String, List<SysDict>> entry : dictDataMap.entrySet()) {
-            List<SysDictData> dictDatas = entry.getValue().stream()
+            List<SysDict> dictDatas = entry.getValue().stream()
                     .sorted(Comparator.comparing(SysDict::getDictSort, Comparator.nullsFirst(Comparator.naturalOrder())))
-                    .map(sysDictConverter::toDictData)
                     .collect(Collectors.toList());
             DictUtils.setDictCache(entry.getKey(), dictDatas);
         }
@@ -393,7 +393,7 @@ public class SysDictServiceImpl implements SysDictService {
      * @param categoryCode 类别编码（类别节点 dict_value）
      */
     private void reloadDictCache(String categoryCode) {
-        List<SysDictData> dictDatas = sysDictConverter.toDictDataList(sysDictMapper.selectDataListByCategory(categoryCode));
+        List<SysDict> dictDatas = sysDictMapper.selectDataListByCategory(categoryCode);
         DictUtils.setDictCache(categoryCode, dictDatas);
     }
 

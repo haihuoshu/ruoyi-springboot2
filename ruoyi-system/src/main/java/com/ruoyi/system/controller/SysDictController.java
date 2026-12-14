@@ -4,7 +4,6 @@ import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
-import com.ruoyi.common.core.domain.entity.SysDictData;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
 import com.ruoyi.system.dto.SysDictCreateDto;
@@ -72,7 +71,7 @@ public class SysDictController extends BaseController {
 
     @Operation(summary = "根据字典类别查询字典数据")
     @PostMapping(value = "/data/{dictCategory}")
-    public R<List<SysDictData>> data(@PathVariable String dictCategory) {
+    public R<List<SysDictVo>> data(@PathVariable String dictCategory) {
         return R.ok(dictService.getDictDataByCategory(dictCategory));
     }
 

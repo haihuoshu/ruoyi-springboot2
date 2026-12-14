@@ -7,8 +7,8 @@ import com.ruoyi.common.annotation.ExcelValueFormat;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.UtilException;
 import com.ruoyi.common.utils.DateUtils;
-import com.ruoyi.common.utils.DictUtils;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.utils.spring.SpringUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.RegExUtils;
 import org.apache.fesod.sheet.ExcelWriter;
@@ -577,11 +577,25 @@ public class ExcelUtil<T>
     }
 
     /**
+     * 获取字典翻译扩展实现
+     *
+     * @return 字典翻译实现；运行期不可用时返回 null
+     */
+    private static ExcelDictTranslator getExcelDictTranslator() {
+        return SpringUtils.getBeanOrNull(ExcelDictTranslator.class);
+    }
+
+    /**
      * 解析字典值
      */
     public static String convertDictByExp(String dictValue, String dictCategory, String separator)
     {
-        return DictUtils.getDictLabel(dictCategory, dictValue, separator);
+        ExcelDictTranslator translator = getExcelDictTranslator();
+        if (translator == null) {
+            log.warn("未找到 ExcelDictTranslator，字典[{}]导出翻译回退为原值", dictCategory);
+            return dictValue;
+        }
+        return translator.toLabel(dictCategory, dictValue, separator);
     }
 
     /**
@@ -589,7 +603,12 @@ public class ExcelUtil<T>
      */
     public static String reverseDictByExp(String dictLabel, String dictCategory, String separator)
     {
-        return DictUtils.getDictValue(dictCategory, dictLabel, separator);
+        ExcelDictTranslator translator = getExcelDictTranslator();
+        if (translator == null) {
+            log.warn("未找到 ExcelDictTranslator，字典[{}]导入翻译回退为原值", dictCategory);
+            return dictLabel;
+        }
+        return translator.toValue(dictCategory, dictLabel, separator);
     }
 
     /**
@@ -744,10 +763,16 @@ public class ExcelUtil<T>
     private void applyColumnValidation(Workbook workbook, Sheet sheet, ExcelPrompt prompt, int column) {
         String[] comboArray = prompt.combo();
         if (prompt.comboReadDict() && StringUtils.isNotEmpty(prompt.dictCategory())) {
-            if (!sysDictMap.containsKey("combo_" + prompt.dictCategory())) {
-                sysDictMap.put("combo_" + prompt.dictCategory(), DictUtils.getDictLabels(prompt.dictCategory()));
+            ExcelDictTranslator translator = getExcelDictTranslator();
+            if (translator == null) {
+                log.warn("未找到 ExcelDictTranslator，字典[{}]模板下拉不生成", prompt.dictCategory());
+                return;
             }
-            comboArray = StringUtils.split(sysDictMap.get("combo_" + prompt.dictCategory()), DictUtils.SEPARATOR);
+            String comboKey = "combo_" + prompt.dictCategory();
+            if (!sysDictMap.containsKey(comboKey)) {
+                sysDictMap.put(comboKey, translator.getLabels(prompt.dictCategory()));
+            }
+            comboArray = StringUtils.split(sysDictMap.get(comboKey), SEPARATOR);
         }
         if (comboArray != null && (comboArray.length > 15 || StringUtils.join(comboArray).length() > 255)) {
             // 如果下拉数大于15或字符串长度大于255，则使用一个新sheet存储，避免生成的模板下拉值获取不到
