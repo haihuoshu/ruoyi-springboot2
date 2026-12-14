@@ -1,7 +1,7 @@
 package com.ruoyi.web.controller.system;
 
 import com.ruoyi.common.core.controller.BaseController;
-import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.model.RegisterBody;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.service.SysConfigService;
@@ -27,7 +27,7 @@ public class SysRegisterController extends BaseController {
     private SysConfigService configService;
 
     @PostMapping("/register")
-    public AjaxResult register(@RequestBody RegisterBody user) {
+    public R<Void> register(@RequestBody RegisterBody user) {
         if (!("true".equals(configService.getConfigValue("sys.account.registerUser")))) {
             return error("当前系统没有开启注册功能！");
         }

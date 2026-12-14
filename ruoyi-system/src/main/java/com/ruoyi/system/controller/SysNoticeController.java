@@ -3,7 +3,6 @@ package com.ruoyi.system.controller;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
-import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.enums.BusinessType;
@@ -25,7 +24,6 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.validation.Valid;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -107,7 +105,7 @@ public class SysNoticeController extends BaseController {
      */
     @Operation(summary = "标记公告已读")
     @PostMapping("/markRead")
-    public AjaxResult markRead(Long noticeId) {
+    public R<Void> markRead(Long noticeId) {
         Long userId = getUserId();
         noticeReadService.markRead(noticeId, userId);
         return success();
@@ -118,10 +116,10 @@ public class SysNoticeController extends BaseController {
      */
     @Operation(summary = "批量标记公告已读")
     @PostMapping("/markReadAll")
-    public AjaxResult markReadAll(String ids) {
+    public R<Void> markReadAll(String ids) {
         Long userId = getUserId();
         Long[] noticeIds = Convert.toLongArray(ids);
-        noticeReadService.markReadBatch(userId, noticeIds == null ? Collections.emptyList() : Arrays.asList(noticeIds));
+        noticeReadService.markReadBatch(userId, Arrays.asList(noticeIds));
         return success();
     }
 
