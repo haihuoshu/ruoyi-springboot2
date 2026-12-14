@@ -2,7 +2,6 @@ package com.ruoyi.common.core.domain;
 
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ruoyi.common.constant.HttpStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
@@ -81,15 +80,6 @@ public class R<T> implements Serializable {
         r.setMessage(message);
         r.setData(data);
         return r;
-    }
-
-    /**
-     * 兼容原 AjaxResult 的 msg 字段，同时保留 message 字段
-     */
-    @Schema(hidden = true)
-    @JsonProperty("msg")
-    public String getMsg() {
-        return message;
     }
 
     /**
