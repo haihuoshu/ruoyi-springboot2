@@ -19,15 +19,7 @@ public class SysDictVo implements Serializable {
     @Schema(description = "字典ID")
     private String id;
 
-    @Schema(description = "父字典ID（0为字典类别节点）")
-    private String parentId;
-
-    @Schema(description = "字典名称")
-    @ExcelProperty(value = "字典名称", order = 0)
-    private String dictName;
-
-    @Schema(description = "字典类别")
-    @ExcelProperty(value = "字典类别", order = 1)
+    @Schema(description = "字典类别（类别节点为 dict_category 标记，数据节点为所属类别编码）")
     private String dictCategory;
 
     @Schema(description = "状态（0正常 1停用）")
@@ -45,10 +37,12 @@ public class SysDictVo implements Serializable {
     @DateTimeFormat("yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createdTime;
 
-    @Schema(description = "字典标签")
+    @Schema(description = "字典标签（类别节点为类别名称）")
+    @ExcelProperty(value = "字典名称", order = 0)
     private String dictLabel;
 
-    @Schema(description = "字典键值")
+    @Schema(description = "字典键值（类别节点为类别编码）")
+    @ExcelProperty(value = "字典类别", order = 1)
     private String dictValue;
 
     @Schema(description = "字典排序")

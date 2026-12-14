@@ -3,7 +3,6 @@ package com.ruoyi.system.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.io.Serializable;
 
@@ -11,23 +10,15 @@ import java.io.Serializable;
 @Data
 public class SysDictCreateDto implements Serializable {
 
-    @Schema(description = "父字典ID（0为字典类别节点，否则为字典数据节点）")
-    @NotNull(message = "父字典ID不能为空")
-    private Long parentId;
-
-    @Schema(description = "字典名称（类别节点必填）")
-    @Size(max = 100, message = "字典名称不能超过100个字符")
-    private String dictName;
-
-    @Schema(description = "字典类别（类别节点必填，小写字母开头，可含数字与下划线）")
+    @Schema(description = "字典类别（数据节点必填，取类别节点 dictValue；类别节点可为空或 dict_category）")
     @Size(max = 100, message = "字典类别不能超过100个字符")
     private String dictCategory;
 
-    @Schema(description = "字典标签（数据节点必填）")
+    @Schema(description = "字典标签（类别节点为类别名称，数据节点为数据标签，必填）")
     @Size(max = 100, message = "字典标签不能超过100个字符")
     private String dictLabel;
 
-    @Schema(description = "字典键值（数据节点必填）")
+    @Schema(description = "字典键值（类别节点为类别编码，数据节点为数据键值，必填）")
     @Size(max = 100, message = "字典键值不能超过100个字符")
     private String dictValue;
 

@@ -23,13 +23,7 @@ public class SysDictQuery implements Serializable {
     @Min(value = 1, message = "每页条数不能小于1")
     private Long pageSize;
 
-    @Schema(description = "父字典ID（仅字典数据分页时生效：按父类别ID过滤；为空不限制）")
-    private Long parentId;
-
-    @Schema(description = "字典名称")
-    private String dictName;
-
-    @Schema(description = "字典类别")
+    @Schema(description = "字典类别（数据分页时按类别编码精确过滤）")
     private String dictCategory;
 
     @Schema(description = "字典标签")

@@ -8,7 +8,8 @@ import lombok.Data;
 /**
  * 字典表（类别与数据合并）
  * <p>
- * 树形结构：parentId 为 0 的是字典类别节点，子节点为字典数据。
+ * 单表节点语义：dict_category = 'dict_category' 的行为字典类别节点，
+ * 其余行为字典数据节点，其 dict_category 为所属类别的编码。
  *
  * @author haihuoshu
  */
@@ -17,26 +18,16 @@ import lombok.Data;
 public class SysDict extends BaseEntity {
 
     /**
-     * 父字典ID（0为字典类别节点）
-     */
-    @UpdateOnDuplicate
-    private Long parentId;
-    /**
-     * 字典名称（类别节点）
-     */
-    @UpdateOnDuplicate
-    private String dictName;
-    /**
-     * 字典类别
+     * 字典类别：类别节点固定为 dict_category，数据节点为所属类别编码
      */
     private String dictCategory;
     /**
-     * 字典标签（数据节点）
+     * 字典标签：类别节点为类别名称，数据节点为数据标签
      */
     @UpdateOnDuplicate
     private String dictLabel;
     /**
-     * 字典键值（数据节点，类别节点为空串）
+     * 字典键值：类别节点为类别编码，数据节点为数据键值
      */
     private String dictValue;
     /**

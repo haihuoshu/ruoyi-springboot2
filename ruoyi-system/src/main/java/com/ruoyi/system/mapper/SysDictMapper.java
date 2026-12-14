@@ -12,7 +12,6 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 字典表 数据访问层
@@ -21,11 +20,6 @@ import java.util.Objects;
  */
 @Mapper
 public interface SysDictMapper extends BaseMapperPlus<SysDict> {
-
-    /**
-     * 字典类别节点的父ID
-     */
-    Long CATEGORY_PARENT_ID = 0L;
 
     /**
      * 字典类别节点标记：类别节点的 dict_category 固定为该值，
@@ -42,8 +36,7 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     static QueryWrapper buildQueryWrapper(SysDictQuery query) {
 
         return QueryWrapper.create()
-                .and(SysDict::getDictName).like(query.getDictName(), StringUtils::isNotBlank)
-                .and(SysDict::getDictCategory).like(query.getDictCategory(), StringUtils::isNotBlank)
+                .and(SysDict::getDictCategory).eq(query.getDictCategory(), StringUtils::isNotBlank)
                 .and(SysDict::getDictLabel).like(query.getDictLabel(), StringUtils::isNotBlank)
                 .and(SysDict::getDictValue).like(query.getDictValue(), StringUtils::isNotBlank)
                 .and(SysDict::getStatus).eq(query.getStatus(), StringUtils::isNotBlank)
@@ -60,8 +53,7 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     static QueryWrapper buildDataQueryWrapper(SysDictQuery query) {
 
         QueryWrapper wrapper = buildQueryWrapper(query)
-                .and(SysDict::getDictCategory).ne(CATEGORY_NODE_VALUE)
-                .and(SysDict::getParentId).eq(query.getParentId(), Objects::nonNull);
+                .and(SysDict::getDictCategory).ne(CATEGORY_NODE_VALUE);
 
         wrapper.orderBy(SysDict::getDictSort).asc()
                 .orderBy(SysDict::getId).asc();
@@ -137,37 +129,50 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
      */
     default List<SysDict> selectCategoryList() {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(CATEGORY_PARENT_ID)
+                .and(SysDict::getDictCategory).eq(CATEGORY_NODE_VALUE)
                 .orderBy(SysDict::getId).asc();
 
         return selectListByQuery(wrapper);
     }
 
     /**
-     * 根据字典类别查询类别节点
+     * 根据类别编码查询类别节点
      *
-     * @param dictCategory 字典类别
+     * @param categoryCode 类别编码（类别节点 dict_value）
      * @return 字典类别节点
      */
-    default SysDict selectCategoryByDictCategory(String dictCategory) {
+    default SysDict selectCategoryByDictCategory(String categoryCode) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(CATEGORY_PARENT_ID)
-                .and(SysDict::getDictCategory).eq(dictCategory);
+                .and(SysDict::getDictCategory).eq(CATEGORY_NODE_VALUE)
+                .and(SysDict::getDictValue).eq(categoryCode);
 
         return selectOneByQuery(wrapper);
     }
 
     /**
-     * 根据字典类别查询正常状态的字典数据（按排序升序）
+     * 根据类别编码查询正常状态的字典数据（按排序升序）
      *
-     * @param dictCategory 字典类别
+     * @param categoryCode 类别编码（类别节点 dict_value）
      * @return 字典数据列表
      */
-    default List<SysDict> selectDataListByCategory(String dictCategory) {
+    default List<SysDict> selectDataListByCategory(String categoryCode) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
-                .and(SysDict::getDictCategory).eq(dictCategory)
+                .and(SysDict::getDictCategory).eq(categoryCode)
                 .and(SysDict::getStatus).eq(UserConstants.DICT_NORMAL)
+                .orderBy(SysDict::getDictSort).asc();
+
+        return selectListByQuery(wrapper);
+    }
+
+    /**
+     * 根据类别编码查询全部状态的字典数据（用于类别编码变更时级联）
+     *
+     * @param categoryCode 类别编码（类别节点 dict_value）
+     * @return 字典数据列表
+     */
+    default List<SysDict> selectDataListByCategoryForUpdate(String categoryCode) {
+        QueryWrapper wrapper = QueryWrapper.create()
+                .and(SysDict::getDictCategory).eq(categoryCode)
                 .orderBy(SysDict::getDictSort).asc();
 
         return selectListByQuery(wrapper);
@@ -180,7 +185,7 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
      */
     default List<SysDict> selectAllDataList() {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
+                .and(SysDict::getDictCategory).ne(CATEGORY_NODE_VALUE)
                 .and(SysDict::getStatus).eq(UserConstants.DICT_NORMAL)
                 .orderBy(SysDict::getDictSort).asc();
 
@@ -190,13 +195,12 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     /**
      * 根据字典类别和字典键值查询字典数据
      *
-     * @param dictCategory  字典类别
-     * @param dictValue 字典键值
+     * @param dictCategory 字典类别
+     * @param dictValue    字典键值
      * @return 字典数据节点
      */
     default SysDict selectDataByCategoryAndValue(String dictCategory, String dictValue) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).ne(CATEGORY_PARENT_ID)
                 .and(SysDict::getDictCategory).eq(dictCategory)
                 .and(SysDict::getDictValue).eq(dictValue);
 
@@ -204,27 +208,14 @@ public interface SysDictMapper extends BaseMapperPlus<SysDict> {
     }
 
     /**
-     * 根据父字典ID查询子节点
+     * 根据类别编码统计字典数据节点数
      *
-     * @param parentId 父字典ID
-     * @return 子节点列表
+     * @param categoryCode 类别编码（类别节点 dict_value）
+     * @return 数据节点数
      */
-    default List<SysDict> selectChildByParentId(Long parentId) {
+    default long countDataByCategory(String categoryCode) {
         QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(parentId);
-
-        return selectListByQuery(wrapper);
-    }
-
-    /**
-     * 根据父字典ID统计子节点数
-     *
-     * @param parentId 父字典ID
-     * @return 子节点数
-     */
-    default long countChildByParentId(Long parentId) {
-        QueryWrapper wrapper = QueryWrapper.create()
-                .and(SysDict::getParentId).eq(parentId);
+                .and(SysDict::getDictCategory).eq(categoryCode);
 
         return selectCountByQuery(wrapper);
     }
