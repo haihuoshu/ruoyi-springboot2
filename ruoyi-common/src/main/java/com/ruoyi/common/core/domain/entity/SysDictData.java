@@ -1,7 +1,5 @@
 package com.ruoyi.common.core.domain.entity;
 
-import com.ruoyi.common.annotation.Excel;
-import com.ruoyi.common.annotation.Excel.ColumnType;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.BaseEntity;
 import lombok.Getter;
@@ -24,26 +22,21 @@ public class SysDictData extends BaseEntity
 
     /** 字典编码 */
     @Getter
-    @Excel(name = "字典编码", cellType = ColumnType.NUMERIC)
     private Long dictCode;
 
     /** 字典排序 */
     @Getter
-    @Excel(name = "字典排序", cellType = ColumnType.NUMERIC)
     private Long dictSort;
 
     /** 字典标签 */
-    @Excel(name = "字典标签")
     private String dictLabel;
 
     /** 字典键值 */
-    @Excel(name = "字典键值")
     private String dictValue;
 
     /**
      * 字典类别
      */
-    @Excel(name = "字典类别")
     private String dictCategory;
 
     /** 样式属性（其他样式扩展） */
@@ -55,12 +48,10 @@ public class SysDictData extends BaseEntity
 
     /** 是否默认（Y是 N否） */
     @Getter
-    @Excel(name = "是否默认", readConverterExp = "Y=是,N=否")
     private String isDefault;
 
     /** 状态（0正常 1停用） */
     @Getter
-    @Excel(name = "状态", readConverterExp = "0=正常,1=停用")
     private String status;
 
     @NotBlank(message = "字典标签不能为空")
