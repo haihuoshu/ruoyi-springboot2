@@ -29,7 +29,7 @@ public class R<T> implements Serializable {
     private Long total;
 
     /**
-     * 扩展字段（兼容原 AjaxResult.put 用法，序列化时平铺到响应体顶层）
+     * 扩展字段（序列化时平铺到响应体顶层）
      */
     @Schema(hidden = true)
     private Map<String, Object> extra;
@@ -92,7 +92,7 @@ public class R<T> implements Serializable {
     }
 
     /**
-     * 链式扩展字段，兼容原 AjaxResult.put 用法
+     * 链式设置扩展字段
      */
     public R<T> put(String key, Object value) {
         if (extra == null) {
