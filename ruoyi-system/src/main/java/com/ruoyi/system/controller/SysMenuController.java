@@ -5,11 +5,14 @@ import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.TreeSelect;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.dto.SysMenuCreateDto;
 import com.ruoyi.system.dto.SysMenuSortDto;
 import com.ruoyi.system.dto.SysMenuUpdateDto;
 import com.ruoyi.system.query.SysMenuQuery;
 import com.ruoyi.system.service.SysMenuService;
+import com.ruoyi.system.service.SysUserService;
+import com.ruoyi.system.service.impl.SysPermissionService;
 import com.ruoyi.system.vo.SysMenuVo;
 import com.ruoyi.system.vo.SysRoleMenuTreeVo;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +38,15 @@ public class SysMenuController extends BaseController {
 
     @Resource
     private SysMenuService sysMenuService;
+
+    @Resource
+    private TokenService tokenService;
+
+    @Resource
+    private SysPermissionService permissionService;
+
+    @Resource
+    private SysUserService userService;
 
     @Operation(summary = "查询菜单列表")
     @PreAuthorize("@ss.hasPermi('system:menu:list')")
@@ -77,6 +89,8 @@ public class SysMenuController extends BaseController {
     @PostMapping("/update")
     public R<Void> update(@RequestBody @Valid SysMenuUpdateDto dto) {
         sysMenuService.updateMenu(dto);
+        // 菜单权限标识/状态等变更会影响非管理员在线用户权限，统一刷新
+        tokenService.refreshAllOnlineUsers(userService::getUserById, permissionService::getMenuPermission);
         return R.ok();
     }
 
@@ -95,6 +109,8 @@ public class SysMenuController extends BaseController {
     @PostMapping("/delete/{menuId}")
     public R<Void> delete(@PathVariable Long menuId) {
         sysMenuService.deleteMenu(menuId);
+        // 兜底刷新：若历史上存在残留角色菜单关联，避免在线用户仍持有已删除菜单权限
+        tokenService.refreshAllOnlineUsers(userService::getUserById, permissionService::getMenuPermission);
         return R.ok();
     }
 }

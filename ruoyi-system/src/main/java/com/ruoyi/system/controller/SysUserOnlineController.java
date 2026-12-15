@@ -4,6 +4,8 @@ import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.enums.BusinessType;
+import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.system.dto.SysUserOnlineBatchLogoutDto;
 import com.ruoyi.system.query.SysUserOnlineQuery;
 import com.ruoyi.system.service.SysUserOnlineService;
 import com.ruoyi.system.vo.SysUserOnlineVo;
@@ -45,6 +47,20 @@ public class SysUserOnlineController extends BaseController {
     @PostMapping("/forceLogout/{tokenId}")
     public R<Void> forceLogout(@PathVariable("tokenId") String tokenId) {
         userOnlineService.forceLogout(tokenId);
+        return R.ok();
+    }
+
+    @Operation(summary = "批量强退用户")
+    @Log(title = "在线用户", businessType = BusinessType.FORCE)
+    @PreAuthorize("@ss.hasPermi('monitor:online:batchLogout')")
+    @PostMapping("/batchLogout")
+    public R<Void> batchLogout(@RequestBody @Valid SysUserOnlineBatchLogoutDto dto) {
+        for (String tokenId : dto.getTokenIds()) {
+            if (StringUtils.isNotEmpty(tokenId)) {
+                // 复用单条强退逻辑；不存在的 token 删除为空操作，天然幂等
+                userOnlineService.forceLogout(tokenId);
+            }
+        }
         return R.ok();
     }
 

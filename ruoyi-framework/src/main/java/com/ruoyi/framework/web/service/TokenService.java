@@ -2,6 +2,7 @@ package com.ruoyi.framework.web.service;
 
 import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.Constants;
+import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.core.redis.RedisCache;
@@ -25,12 +26,10 @@ import javax.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * token验证处理
@@ -218,34 +217,111 @@ public class TokenService {
     }
 
     /**
-     * 角色权限变更后，刷新所有持有该角色的在线用户权限
+     * 角色权限、状态或数据范围变更后，刷新所有持有该角色的在线用户信息与权限
      *
      * @param roleId            变更的角色ID
+     * @param userLoader        按用户ID重新加载用户（含角色）的方法
      * @param permissionService 权限服务
      */
-    public void refreshPermissionByRoleId(Long roleId, Function<SysUser, Set<String>> permissionService) {
-        // 扫描所有在线 token
-        String pattern = CacheConstants.LOGIN_TOKEN_KEY + "*";
-        Collection<String> keys = redisCache.keys(pattern);
+    public void refreshPermissionByRoleId(Long roleId,
+                                          Function<Long, SysUser> userLoader,
+                                          Function<SysUser, Set<String>> permissionService) {
+        refreshOnlineUsers(loginUser -> hasRole(loginUser, roleId), userLoader, permissionService,
+                "角色[" + roleId + "]权限变更");
+    }
+
+    /**
+     * 用户角色关联变更后，刷新受影响在线用户的用户信息与权限
+     *
+     * @param userIds           受影响用户ID集合
+     * @param userLoader        按用户ID重新加载用户（含角色）的方法
+     * @param permissionService 权限服务
+     */
+    public void refreshPermissionByUserIds(Collection<Long> userIds,
+                                           Function<Long, SysUser> userLoader,
+                                           Function<SysUser, Set<String>> permissionService) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        Set<Long> affectedUserIds = new java.util.HashSet<>(userIds);
+        refreshOnlineUsers(loginUser -> affectedUserIds.contains(resolveUserId(loginUser)), userLoader,
+                permissionService, "用户角色变更");
+    }
+
+    /**
+     * 菜单权限变更后，刷新所有在线非管理员用户的权限
+     *
+     * @param userLoader        按用户ID重新加载用户（含角色）的方法
+     * @param permissionService 权限服务
+     */
+    public void refreshAllOnlineUsers(Function<Long, SysUser> userLoader,
+                                      Function<SysUser, Set<String>> permissionService) {
+        refreshOnlineUsers(loginUser -> true, userLoader, permissionService, "菜单权限变更");
+    }
+
+    /**
+     * 遍历在线 token，按条件重新加载用户信息并刷新权限缓存
+     *
+     * @param filter            受影响在线用户过滤条件
+     * @param userLoader        按用户ID重新加载用户（含角色）的方法
+     * @param permissionService 权限服务
+     * @param reason            刷新原因（日志用）
+     */
+    private void refreshOnlineUsers(Predicate<LoginUser> filter,
+                                    Function<Long, SysUser> userLoader,
+                                    Function<SysUser, Set<String>> permissionService,
+                                    String reason) {
+        Collection<String> keys = redisCache.keys(CacheConstants.LOGIN_TOKEN_KEY + "*");
         if (keys == null || keys.isEmpty()) {
             return;
         }
+        Map<Long, SysUser> loadedUsers = new HashMap<>();
         for (String key : keys) {
-            LoginUser loginUser = redisCache.getCacheObject(key);
-            if (loginUser == null || loginUser.getUser() == null || loginUser.getUser().isAdmin()) {
-                // 管理员拥有所有权限，跳过
-                continue;
+            try {
+                LoginUser loginUser = redisCache.getCacheObject(key);
+                if (loginUser == null || loginUser.getUser() == null || loginUser.getUser().isAdmin()) {
+                    // 管理员拥有所有权限，跳过
+                    continue;
+                }
+                if (!filter.test(loginUser)) {
+                    continue;
+                }
+                Long userId = resolveUserId(loginUser);
+                if (userId == null) {
+                    continue;
+                }
+                SysUser latestUser = loadedUsers.computeIfAbsent(userId, userLoader);
+                if (latestUser == null) {
+                    log.warn("{}，在线用户[{}]已不存在，跳过权限刷新", reason, loginUser.getUsername());
+                    continue;
+                }
+                // 同步刷新缓存中的角色状态、数据范围等用户信息，再重算权限
+                loginUser.setUser(latestUser);
+                loginUser.setDeptId(latestUser.getDeptId());
+                loginUser.setPermissions(permissionService.apply(latestUser));
+                refreshToken(loginUser);
+                log.info("{}，已刷新在线用户[{}]的用户信息与权限缓存", reason, loginUser.getUsername());
+            } catch (Exception e) {
+                log.error("{}，刷新在线 token[{}] 权限失败", reason, key, e);
             }
-            // 判断该用户是否拥有此角色
-            boolean hasRole = loginUser.getUser().getRoles() != null
-                    && loginUser.getUser().getRoles().stream().anyMatch(r -> roleId.equals(r.getRoleId()));
-            if (!hasRole) {
-                continue;
-            }
-            // 刷新权限缓存
-            loginUser.setPermissions(permissionService.apply(loginUser.getUser()));
-            refreshToken(loginUser);
-            log.info("角色[{}]权限变更，已刷新在线用户[{}]的权限缓存", roleId, loginUser.getUsername());
         }
+    }
+
+    /**
+     * 判断在线用户是否持有指定角色
+     */
+    private boolean hasRole(LoginUser loginUser, Long roleId) {
+        List<SysRole> roles = loginUser.getUser().getRoles();
+        return roles != null && roles.stream().anyMatch(role -> roleId.equals(role.getRoleId()));
+    }
+
+    /**
+     * 获取在线用户的用户ID（兼容 userId 未单独赋值的登录缓存）
+     */
+    private Long resolveUserId(LoginUser loginUser) {
+        if (loginUser.getUserId() != null) {
+            return loginUser.getUserId();
+        }
+        return loginUser.getUser() == null ? null : loginUser.getUser().getUserId();
     }
 }

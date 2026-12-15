@@ -39,6 +39,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.servlet.http.HttpServletResponse;
+import java.io.BufferedInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -176,11 +178,14 @@ public class ExcelUtil<T>
         try
         {
             return importExcel(StringUtils.EMPTY, is, titleNum);
+        } catch (UtilException e) {
+            log.error("导入Excel异常：{}", e.getMessage(), e);
+            throw e;
         }
         catch (Exception e)
         {
-            log.error("导入Excel异常{}", e.getMessage());
-            throw new UtilException(e.getMessage());
+            log.error("导入Excel异常：{}", e.getMessage(), e);
+            throw new UtilException("导入Excel失败：" + messageOf(e), e);
         }
         finally
         {
@@ -198,17 +203,26 @@ public class ExcelUtil<T>
      */
     public List<T> importExcel(String sheetName, InputStream is, int titleNum) throws Exception
     {
+        if (is == null) {
+            throw new UtilException("导入Excel输入流不能为空");
+        }
+        InputStream excelStream = is.markSupported() ? is : new BufferedInputStream(is);
         List<Map<Integer, String>> rows;
         try
         {
-            ExcelReaderBuilder builder = FesodSheet.read(is)
+            if (!isExcelStream(excelStream)) {
+                throw new UtilException("文件格式错误，仅支持 .xls 或 .xlsx 格式的 Excel 文件");
+            }
+            ExcelReaderBuilder builder = FesodSheet.read(excelStream)
                     .autoCloseStream(false)
                     .ignoreEmptyRow(true)
                     .headRowNumber(0);
             rows = StringUtils.isNotEmpty(sheetName) ? builder.sheet(sheetName).doReadSync() : builder.sheet().doReadSync();
+        } catch (UtilException e) {
+            throw e;
         } catch (Exception e)
         {
-            throw new UtilException("文件sheet不存在或格式错误：" + e.getMessage());
+            throw new UtilException("文件sheet不存在或格式错误：" + messageOf(e), e);
         }
         List<T> result = new ArrayList<>();
         if (rows == null || rows.isEmpty() || titleNum >= rows.size())
@@ -329,8 +343,73 @@ public class ExcelUtil<T>
         }
         catch (Exception e)
         {
-            log.error("导出Excel异常{}", e.getMessage());
+            log.error("导出Excel异常：{}", e.getMessage(), e);
+            resetResponseQuietly(response);
+            throw new UtilException("导出Excel失败：" + messageOf(e), e);
         }
+    }
+
+    /**
+     * 导出失败时清理尚未提交的响应，避免已设置的 Excel 响应头影响错误 JSON 输出
+     *
+     * @param response 响应对象
+     */
+    private void resetResponseQuietly(HttpServletResponse response) {
+        if (response == null || response.isCommitted()) {
+            return;
+        }
+        try {
+            response.reset();
+        } catch (IllegalStateException e) {
+            log.warn("重置导出响应失败：{}", e.getMessage());
+        }
+    }
+
+    /**
+     * 校验输入流是否为 Excel 文件（.xls 的 OLE2 头或 .xlsx 的 ZIP 头）
+     * <p>
+     * Fesod 对非 Excel 内容可能按空文件处理而不抛异常，这里先做魔数校验，
+     * 确保非法/损坏文件返回明确错误。校验后重置流位置，不影响后续读取。
+     *
+     * @param is 支持 mark/reset 的输入流
+     * @return 是否为受支持的 Excel 文件
+     * @throws IOException 读取流失败
+     */
+    private static boolean isExcelStream(InputStream is) throws IOException {
+        byte[] header = new byte[8];
+        is.mark(header.length);
+        int read = 0;
+        try {
+            while (read < header.length) {
+                int n = is.read(header, read, header.length - read);
+                if (n < 0) {
+                    break;
+                }
+                read += n;
+            }
+        } finally {
+            is.reset();
+        }
+        if (read >= 8
+                && (header[0] & 0xFF) == 0xD0 && (header[1] & 0xFF) == 0xCF
+                && (header[2] & 0xFF) == 0x11 && (header[3] & 0xFF) == 0xE0
+                && (header[4] & 0xFF) == 0xA1 && (header[5] & 0xFF) == 0xB1
+                && (header[6] & 0xFF) == 0x1A && (header[7] & 0xFF) == 0xE1) {
+            return true;
+        }
+        return read >= 4
+                && (header[0] & 0xFF) == 0x50 && (header[1] & 0xFF) == 0x4B
+                && (header[2] & 0xFF) == 0x03 && (header[3] & 0xFF) == 0x04;
+    }
+
+    /**
+     * 获取异常提示信息（异常无 message 时回退为异常类名）
+     */
+    private static String messageOf(Throwable e) {
+        if (e == null) {
+            return "未知错误";
+        }
+        return StringUtils.isEmpty(e.getMessage()) ? e.getClass().getSimpleName() : e.getMessage();
     }
 
     /**

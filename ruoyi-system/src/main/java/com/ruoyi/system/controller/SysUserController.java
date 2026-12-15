@@ -74,6 +74,7 @@ public class SysUserController extends BaseController {
     }
 
     @Operation(summary = "下载用户导入模板")
+    @PreAuthorize("@ss.hasPermi('system:user:import')")
     @PostMapping("/importTemplate")
     public void importTemplate(HttpServletResponse response) {
         ExcelUtil<SysUserImportDto> util = new ExcelUtil<>(SysUserImportDto.class);

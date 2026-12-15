@@ -97,8 +97,8 @@ public class SysRoleController extends BaseController {
     @PostMapping("/update")
     public R<Void> update(@RequestBody @Valid SysRoleUpdateDto dto) {
         roleService.updateRole(dto);
-        // 刷新所有持有该角色的在线用户权限
-        tokenService.refreshPermissionByRoleId(dto.getId(), user -> permissionService.getMenuPermission(user));
+        // 刷新所有持有该角色的在线用户信息与权限
+        refreshRoleUsers(dto.getId());
         return R.ok();
     }
 
@@ -108,6 +108,8 @@ public class SysRoleController extends BaseController {
     @PostMapping("/dataScope")
     public R<Void> dataScope(@RequestBody @Valid SysRoleDataScopeDto dto) {
         roleService.updateDataScope(dto);
+        // 数据范围变更后刷新持有该角色在线用户缓存中的角色数据范围
+        refreshRoleUsers(dto.getId());
         return R.ok();
     }
 
@@ -117,6 +119,8 @@ public class SysRoleController extends BaseController {
     @PostMapping("/changeStatus")
     public R<Void> changeStatus(@RequestBody @Valid SysRoleStatusDto dto) {
         roleService.updateRoleStatus(dto);
+        // 状态变更影响角色权限与数据范围生效，刷新持有该角色在线用户
+        refreshRoleUsers(dto.getId());
         return R.ok();
     }
 
@@ -151,6 +155,7 @@ public class SysRoleController extends BaseController {
     @PostMapping("/authUser/cancel")
     public R<Void> cancelAuthUser(@RequestBody @Valid SysRoleAuthDto dto) {
         roleService.deleteAuthUsers(dto);
+        refreshUsers(dto.getUserIds());
         return R.ok();
     }
 
@@ -160,6 +165,7 @@ public class SysRoleController extends BaseController {
     @PostMapping("/authUser/cancelAll")
     public R<Void> cancelAuthUserAll(@RequestBody @Valid SysRoleAuthDto dto) {
         roleService.deleteAuthUsers(dto);
+        refreshUsers(dto.getUserIds());
         return R.ok();
     }
 
@@ -169,6 +175,7 @@ public class SysRoleController extends BaseController {
     @PostMapping("/authUser/selectAll")
     public R<Void> selectAuthUserAll(@RequestBody @Valid SysRoleAuthDto dto) {
         roleService.insertAuthUsers(dto);
+        refreshUsers(dto.getUserIds());
         return R.ok();
     }
 
@@ -177,5 +184,19 @@ public class SysRoleController extends BaseController {
     @PostMapping("/deptTree/{roleId}")
     public R<SysRoleDeptTreeVo> deptTree(@PathVariable Long roleId) {
         return R.ok(roleService.listRoleDeptTree(roleId));
+    }
+
+    /**
+     * 刷新持有指定角色的在线用户信息与权限
+     */
+    private void refreshRoleUsers(Long roleId) {
+        tokenService.refreshPermissionByRoleId(roleId, userService::getUserById, permissionService::getMenuPermission);
+    }
+
+    /**
+     * 刷新指定用户的在线信息与权限
+     */
+    private void refreshUsers(List<Long> userIds) {
+        tokenService.refreshPermissionByUserIds(userIds, userService::getUserById, permissionService::getMenuPermission);
     }
 }
