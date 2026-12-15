@@ -12,15 +12,22 @@
 --   - 祖先链中不含伪根 0（原 ancestors 首元素 '0' 无对应部门行，故不落库）。
 -- 迁移后 sys_dept.ancestors 列废弃并 DROP。
 --
--- 【执行前】
---   1. 备份数据库（mysqldump，例如：
+-- 【执行顺序（重要）】
+--   1. 停止旧版本应用（迁移期间不要有部门写入；且第 4 步 DROP ancestors 后旧版本无法运行）。
+--   2. 备份数据库（mysqldump，例如：
 --      mysqldump -u<user> -p --single-transaction --databases <库名> > backup_<日期>.sql）。
---   2. 确认当前库中 sys_dept 表存在且含 ancestors 列。
---   3. 本脚本仅需执行一次；脚本内含验证查询，建议分段执行并核对后再执行 DROP。
+--   3. 确认当前库中 sys_dept 表存在且含 ancestors 列。
+--   4. 执行本脚本：创建闭包表 → 回填数据 → 执行第 3 步全部验证并确认通过 → 第 4 步 DROP ancestors。
+--      本脚本仅需执行一次；建议分段执行，验证未全部通过前不要执行 DROP。
+--   5. 确认回填与验证全部通过后，再启动新版本应用。
 --
--- 【执行后】
---   重启应用即可（部门数据无缓存）。后端代码已全部改为闭包表查询/维护，
---   旧版本的代码回退需要先恢复 ancestors 列（见文末回滚说明）。
+-- 【为什么必须先迁移并验证通过，再启动新版本应用】
+--   新版本代码已移除 sys_dept.ancestors 字段，部门树/列表查询（SysDeptMapper）、
+--   用户按部门范围查询（SysUserMapper）以及数据权限过滤（DataScopeAspect）
+--   均直接依赖闭包表 sys_dept_closure。若迁移未完成就启动新版本，会出现
+--   闭包表不存在/数据不完整，导致部门列表、用户部门范围和数据权限结果异常；
+--   同时第 4 步删除 ancestors 后旧版本应用也无法继续查询和写入。
+--   因此执行顺序必须是：停旧版本 → 备份 → 迁移、回填并验证通过 → 启动新版本。
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -41,8 +48,10 @@ CREATE TABLE sys_dept_closure
 -- 2. 从现有 ancestors 回填数据
 --    2.1 自身关系（depth = 0）
 --    2.2 祖先关系：按 ancestors 链展开（跳过伪根 0）。
---        depth 推导：depth = 链中位于该祖先之后的元素个数 + 1
+--        depth 推导：depth = ancestors 链中位于该祖先之后的元素个数 + 1
 --        （即「从右往左的序号」：父级 depth=1，祖父 depth=2，以此类推）。
+--        计算时将 ancestors 首尾补逗号，用 ",p.id," 精确匹配完整 id，
+--        再统计其后（含末尾补位逗号）的逗号个数 + 1，避免 id 前缀互相干扰。
 -- ----------------------------------------------------------------------------
 
 -- 2.1 自身关系
@@ -55,11 +64,9 @@ WHERE deleted = 0;
 INSERT INTO sys_dept_closure (ancestor_id, descendant_id, depth)
 SELECT p.id,
        d.id,
-       CASE
-           WHEN SUBSTRING_INDEX(d.ancestors, CONCAT(',', p.id), -1) = '' THEN 1
-           ELSE CHAR_LENGTH(SUBSTRING_INDEX(d.ancestors, CONCAT(',', p.id), -1))
-                    - CHAR_LENGTH(REPLACE(SUBSTRING_INDEX(d.ancestors, CONCAT(',', p.id), -1), ',', '')) + 2
-           END AS depth
+       CHAR_LENGTH(SUBSTRING_INDEX(CONCAT(',', d.ancestors, ','), CONCAT(',', p.id, ','), -1))
+           - CHAR_LENGTH(REPLACE(SUBSTRING_INDEX(CONCAT(',', d.ancestors, ','), CONCAT(',', p.id, ','), -1), ',', ''))
+           + 1 AS depth
 FROM sys_dept d
          JOIN sys_dept p ON FIND_IN_SET(p.id, d.ancestors) > 0
 WHERE d.deleted = 0
@@ -115,6 +122,25 @@ SELECT descendant_id
 FROM sys_dept_closure
 WHERE ancestor_id = 101
 ORDER BY depth, descendant_id;
+
+-- 3.7 depth 断言：每条 (ancestor_id, descendant_id) 的 depth 应等于按 ancestors
+--     链计算的实际层级差（自身关系 depth=0，直接父级 depth=1，逐级递增）：期望 0
+--     （需在第 4 步删除 ancestors 列之前执行）
+SELECT COUNT(*) AS wrong_depth_links
+FROM sys_dept_closure c
+         LEFT JOIN sys_dept d ON d.id = c.descendant_id AND d.deleted = 0
+WHERE c.depth <> CASE
+                     WHEN d.id IS NULL THEN -1
+                     WHEN c.ancestor_id = c.descendant_id THEN 0
+                     WHEN FIND_IN_SET(c.ancestor_id, d.ancestors) > 0 THEN
+                         CHAR_LENGTH(SUBSTRING_INDEX(CONCAT(',', d.ancestors, ','),
+                                                     CONCAT(',', c.ancestor_id, ','), -1))
+                             - CHAR_LENGTH(REPLACE(SUBSTRING_INDEX(CONCAT(',', d.ancestors, ','),
+                                                                   CONCAT(',', c.ancestor_id, ','), -1),
+                                                   ',', ''))
+                             + 1
+                     ELSE -1
+    END;
 
 -- ----------------------------------------------------------------------------
 -- 4. 废弃并删除 ancestors 列（确认第 3 步全部通过后执行）
