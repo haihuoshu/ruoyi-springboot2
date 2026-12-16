@@ -1,12 +1,12 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.redis.CacheConstants;
+import com.github.haihuoshu.framework.redis.CacheEventUtils;
+import com.github.haihuoshu.framework.redis.CacheUtils;
 import com.mybatisflex.core.paginate.Page;
-import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.exception.ServiceException;
-import com.ruoyi.common.utils.CacheEventUtils;
-import com.ruoyi.common.utils.CacheUtils;
 import com.ruoyi.system.converter.SysConfigConverter;
 import com.ruoyi.system.dto.SysConfigCreateDto;
 import com.ruoyi.system.dto.SysConfigUpdateDto;

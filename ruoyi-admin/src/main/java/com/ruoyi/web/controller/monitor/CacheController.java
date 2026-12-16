@@ -1,6 +1,6 @@
 package com.ruoyi.web.controller.monitor;
 
-import com.ruoyi.common.constant.CacheConstants;
+import com.github.haihuoshu.framework.redis.CacheConstants;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.SysCache;

@@ -1,4 +1,4 @@
-package com.ruoyi.common.utils;
+package com.github.haihuoshu.framework.redis;
 
 import com.ruoyi.common.utils.spring.SpringUtils;
 import org.springframework.cache.Cache;

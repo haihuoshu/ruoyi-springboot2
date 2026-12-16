@@ -1,10 +1,10 @@
 package com.ruoyi.system.service.impl;
 
-import com.ruoyi.common.constant.CacheConstants;
+import com.github.haihuoshu.framework.redis.CacheConstants;
+import com.github.haihuoshu.framework.redis.RedisCache;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.model.RegisterBody;
-import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.exception.user.CaptchaException;
 import com.ruoyi.common.exception.user.CaptchaExpireException;
 import com.ruoyi.common.utils.MessageUtils;

@@ -1,7 +1,5 @@
-package com.ruoyi.framework.listener;
+package com.github.haihuoshu.framework.redis;
 
-import com.ruoyi.common.event.CacheChangeEvent;
-import com.ruoyi.common.utils.CacheUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

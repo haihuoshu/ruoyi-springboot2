@@ -21,6 +21,7 @@
     <modules>
         <module>ruoyi-admin</module>
         <module>ruoyi-common</module>
+        <module>ruoyi-framework-redis</module>
         <module>ruoyi-framework</module>
         <module>ruoyi-quartz</module>
         <module>ruoyi-system</module>
@@ -162,6 +163,13 @@
             <dependency>
                 <groupId>com.github.haihuoshu</groupId>
                 <artifactId>ruoyi-common</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- Redis 缓存框架 -->
+            <dependency>
+                <groupId>com.github.haihuoshu</groupId>
+                <artifactId>ruoyi-framework-redis</artifactId>
                 <version>${revision}</version>
             </dependency>
 

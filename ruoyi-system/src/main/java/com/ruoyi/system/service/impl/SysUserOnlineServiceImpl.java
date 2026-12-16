@@ -1,8 +1,8 @@
 package com.ruoyi.system.service.impl;
 
-import com.ruoyi.common.constant.CacheConstants;
+import com.github.haihuoshu.framework.redis.CacheConstants;
+import com.github.haihuoshu.framework.redis.RedisCache;
 import com.ruoyi.common.core.domain.model.LoginUser;
-import com.ruoyi.common.core.redis.RedisCache;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.query.SysUserOnlineQuery;
 import com.ruoyi.system.service.SysUserOnlineService;

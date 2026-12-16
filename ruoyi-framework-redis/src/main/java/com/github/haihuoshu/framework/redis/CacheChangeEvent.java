@@ -1,4 +1,4 @@
-package com.ruoyi.common.event;
+package com.github.haihuoshu.framework.redis;
 
 import lombok.Getter;
 

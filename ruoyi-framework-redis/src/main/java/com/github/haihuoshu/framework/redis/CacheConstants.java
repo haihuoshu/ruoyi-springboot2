@@ -1,12 +1,11 @@
-package com.ruoyi.common.constant;
+package com.github.haihuoshu.framework.redis;
 
 /**
  * 缓存的key 常量
- * 
+ *
  * @author ruoyi
  */
-public class CacheConstants
-{
+public class CacheConstants {
     /**
      * 登录用户 redis key
      */

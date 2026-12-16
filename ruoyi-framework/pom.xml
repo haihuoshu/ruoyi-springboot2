@@ -64,6 +64,12 @@
             <artifactId>ruoyi-common</artifactId>
         </dependency>
 
+        <!-- Redis 缓存框架 -->
+        <dependency>
+            <groupId>com.github.haihuoshu</groupId>
+            <artifactId>ruoyi-framework-redis</artifactId>
+        </dependency>
+
     </dependencies>
 
 </project>

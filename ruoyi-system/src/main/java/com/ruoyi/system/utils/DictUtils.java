@@ -1,8 +1,8 @@
 package com.ruoyi.system.utils;
 
-import com.ruoyi.common.constant.CacheConstants;
-import com.ruoyi.common.utils.CacheEventUtils;
-import com.ruoyi.common.utils.CacheUtils;
+import com.github.haihuoshu.framework.redis.CacheConstants;
+import com.github.haihuoshu.framework.redis.CacheEventUtils;
+import com.github.haihuoshu.framework.redis.CacheUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.entity.SysDict;
 

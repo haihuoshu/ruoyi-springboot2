@@ -1,7 +1,7 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.redis.CacheConstants;
 import com.mybatisflex.core.paginate.Page;
-import com.ruoyi.common.constant.CacheConstants;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
