@@ -22,22 +22,32 @@
             <artifactId>ruoyi-common</artifactId>
         </dependency>
 
-        <!-- redis 缓存操作 -->
+        <!-- Redisson 客户端（原生 API，不再引入 Spring Data Redis / RedisTemplate） -->
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+        </dependency>
+
+        <!-- Redisson Spring Cache 集成 -->
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson-spring-cache</artifactId>
+        </dependency>
+
+        <!-- Spring Boot 配置属性绑定（复用 spring.redis.* 配置） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
 
-        <!-- pool 对象池 -->
+        <!-- Jackson JSON 序列化（版本由 Spring Boot 管理） -->
         <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-pool2</artifactId>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
         </dependency>
-
-        <!-- 阿里JSON解析器 -->
         <dependency>
-            <groupId>com.alibaba.fastjson2</groupId>
-            <artifactId>fastjson2</artifactId>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
         <!-- Spring 上下文与事务（缓存事件监听） -->

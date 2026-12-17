@@ -1,12 +1,15 @@
 package com.ruoyi.web.controller.monitor;
 
 import com.github.haihuoshu.framework.redis.CacheConstants;
+import com.github.haihuoshu.framework.redis.RedisJsonJacksonCodec;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.SysCache;
-import org.springframework.data.redis.connection.RedisServerCommands;
-import org.springframework.data.redis.core.RedisCallback;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.redisson.api.RBucket;
+import org.redisson.api.RedissonClient;
+import org.redisson.api.options.KeysScanOptions;
+import org.redisson.api.redisnode.RedisNode;
+import org.redisson.api.redisnode.RedisNodes;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,7 +26,7 @@ import java.util.*;
 public class CacheController {
 
     @Resource
-    private RedisTemplate<String, String> redisTemplate;
+    private RedissonClient redissonClient;
 
     private final static List<SysCache> caches = new ArrayList<>();
 
@@ -40,16 +43,25 @@ public class CacheController {
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @GetMapping()
     public R<Map<String, Object>> getInfo() {
-        Properties info = (Properties) redisTemplate.execute((RedisCallback<Object>) RedisServerCommands::info);
-        Properties commandStats = (Properties) redisTemplate.execute((RedisCallback<Object>) connection -> connection.info("commandstats"));
-        Object dbSize = redisTemplate.execute((RedisCallback<Object>) RedisServerCommands::dbSize);
+        RedisNode node = redissonClient.getRedisNodes(RedisNodes.SINGLE).getInstance();
+        Properties info = new Properties();
+        Map<String, String> infoMap = node.info(RedisNode.InfoSection.DEFAULT);
+        if (infoMap != null) {
+            info.putAll(infoMap);
+        }
+        Properties commandStats = new Properties();
+        Map<String, String> commandStatsMap = node.info(RedisNode.InfoSection.COMMANDSTATS);
+        if (commandStatsMap != null) {
+            commandStats.putAll(commandStatsMap);
+        }
+        Object dbSize = node.size();
 
         Map<String, Object> result = new HashMap<>(3);
         result.put("info", info);
         result.put("dbSize", dbSize);
 
         List<Map<String, String>> pieList = new ArrayList<>();
-        if (commandStats != null) {
+        if (!commandStats.isEmpty()) {
             commandStats.stringPropertyNames().forEach(key -> {
                 Map<String, String> data = new HashMap<>(2);
                 String property = commandStats.getProperty(key);
@@ -71,14 +83,19 @@ public class CacheController {
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @GetMapping("/getKeys/{cacheName}")
     public R<Set<String>> getCacheKeys(@PathVariable String cacheName) {
-        Set<String> cacheKeys = new TreeSet<>(redisTemplate.keys(cacheName + "*"));
+        Set<String> cacheKeys = new TreeSet<>();
+        for (String key : redissonClient.getKeys().getKeys(KeysScanOptions.defaults().pattern(cacheName + "*"))) {
+            cacheKeys.add(key);
+        }
         return R.ok(cacheKeys);
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @GetMapping("/getValue/{cacheName}/{cacheKey}")
     public R<SysCache> getCacheValue(@PathVariable String cacheName, @PathVariable String cacheKey) {
-        String cacheValue = redisTemplate.opsForValue().get(cacheKey);
+        RBucket<Object> bucket = redissonClient.getBucket(cacheKey, RedisJsonJacksonCodec.INSTANCE);
+        Object value = bucket.get();
+        String cacheValue = value == null ? null : String.valueOf(value);
         SysCache sysCache = new SysCache(cacheName, cacheKey, cacheValue);
         return R.ok(sysCache);
     }
@@ -86,23 +103,21 @@ public class CacheController {
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @DeleteMapping("/clearCacheName/{cacheName}")
     public R<Void> clearCacheName(@PathVariable String cacheName) {
-        Collection<String> cacheKeys = redisTemplate.keys(cacheName + "*");
-        redisTemplate.delete(cacheKeys);
+        redissonClient.getKeys().deleteByPattern(cacheName + "*");
         return R.ok();
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @DeleteMapping("/clearCacheKey/{cacheKey}")
     public R<Void> clearCacheKey(@PathVariable String cacheKey) {
-        redisTemplate.delete(cacheKey);
+        redissonClient.getKeys().delete(cacheKey);
         return R.ok();
     }
 
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @DeleteMapping("/clearCacheAll")
     public R<Void> clearCacheAll() {
-        Collection<String> cacheKeys = redisTemplate.keys("*");
-        redisTemplate.delete(cacheKeys);
+        redissonClient.getKeys().deleteByPattern("*");
         return R.ok();
     }
 }

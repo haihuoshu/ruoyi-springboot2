@@ -8,9 +8,10 @@ import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.redisson.api.RScript;
+import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
@@ -27,18 +28,27 @@ import java.util.List;
 @Component
 public class RateLimiterAspect {
 
-    private RedisTemplate<Object, Object> redisTemplate;
+    /**
+     * 限流 Lua 脚本（与原脚本保持一致）
+     */
+    private static final String LIMIT_SCRIPT = "local key = KEYS[1]\n" +
+            "local count = tonumber(ARGV[1])\n" +
+            "local time = tonumber(ARGV[2])\n" +
+            "local current = redis.call('get', key);\n" +
+            "if current and tonumber(current) > count then\n" +
+            "    return tonumber(current);\n" +
+            "end\n" +
+            "current = redis.call('incr', key)\n" +
+            "if tonumber(current) == 1 then\n" +
+            "    redis.call('expire', key, time)\n" +
+            "end\n" +
+            "return tonumber(current);";
 
-    private RedisScript<Long> limitScript;
+    private final RedissonClient redissonClient;
 
     @Autowired
-    public void setRedisTemplate1(RedisTemplate<Object, Object> redisTemplate) {
-        this.redisTemplate = redisTemplate;
-    }
-
-    @Autowired
-    public void setLimitScript(RedisScript<Long> limitScript) {
-        this.limitScript = limitScript;
+    public RateLimiterAspect(RedissonClient redissonClient) {
+        this.redissonClient = redissonClient;
     }
 
     @Before("@annotation(rateLimiter)")
@@ -49,7 +59,13 @@ public class RateLimiterAspect {
         String combineKey = getCombineKey(rateLimiter, point);
         List<Object> keys = Collections.singletonList(combineKey);
         try {
-            Long number = redisTemplate.execute(limitScript, keys, count, time);
+            Long number = redissonClient.getScript(StringCodec.INSTANCE).eval(
+                    RScript.Mode.READ_WRITE,
+                    LIMIT_SCRIPT,
+                    RScript.ReturnType.LONG,
+                    keys,
+                    String.valueOf(count),
+                    String.valueOf(time));
             if (number.intValue() > count) {
                 throw new ServiceException("访问过于频繁，请稍候再试");
             }
