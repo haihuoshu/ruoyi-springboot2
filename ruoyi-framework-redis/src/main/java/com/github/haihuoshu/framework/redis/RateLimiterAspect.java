@@ -8,15 +8,14 @@ import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.reflect.MethodSignature;
-import org.redisson.api.RScript;
+import org.redisson.api.RRateLimiter;
+import org.redisson.api.RateType;
 import org.redisson.api.RedissonClient;
-import org.redisson.client.codec.StringCodec;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
-import java.util.Collections;
-import java.util.List;
+import java.time.Duration;
 
 /**
  * 限流切面
@@ -27,22 +26,6 @@ import java.util.List;
 @Aspect
 @Component
 public class RateLimiterAspect {
-
-    /**
-     * 限流 Lua 脚本（与原脚本保持一致）
-     */
-    private static final String LIMIT_SCRIPT = "local key = KEYS[1]\n" +
-            "local count = tonumber(ARGV[1])\n" +
-            "local time = tonumber(ARGV[2])\n" +
-            "local current = redis.call('get', key);\n" +
-            "if current and tonumber(current) > count then\n" +
-            "    return tonumber(current);\n" +
-            "end\n" +
-            "current = redis.call('incr', key)\n" +
-            "if tonumber(current) == 1 then\n" +
-            "    redis.call('expire', key, time)\n" +
-            "end\n" +
-            "return tonumber(current);";
 
     private final RedissonClient redissonClient;
 
@@ -57,19 +40,17 @@ public class RateLimiterAspect {
         int count = rateLimiter.count();
 
         String combineKey = getCombineKey(rateLimiter, point);
-        List<Object> keys = Collections.singletonList(combineKey);
         try {
-            Long number = redissonClient.getScript(StringCodec.INSTANCE).eval(
-                    RScript.Mode.READ_WRITE,
-                    LIMIT_SCRIPT,
-                    RScript.ReturnType.LONG,
-                    keys,
-                    String.valueOf(count),
-                    String.valueOf(time));
-            if (number.intValue() > count) {
+            RRateLimiter limiter = redissonClient.getRateLimiter(combineKey);
+            Duration interval = Duration.ofSeconds(time);
+            // trySetRate 只做 HSETNX，不覆盖已有配置也不重置许可状态；
+            // keepAliveTime 与时间窗一致，限流空闲后由 Redis 自动清理配置与许可键。
+            limiter.trySetRate(RateType.OVERALL, count, interval, interval);
+            if (!limiter.tryAcquire()) {
                 throw new ServiceException("访问过于频繁，请稍候再试");
             }
-            log.info("限制请求'{}',当前请求'{}',缓存key'{}'", count, number.intValue(), combineKey);
+            long current = count - limiter.availablePermits();
+            log.info("限制请求'{}',当前请求'{}',缓存key'{}'", count, current, combineKey);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
