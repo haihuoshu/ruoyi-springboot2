@@ -1,12 +1,12 @@
 package com.ruoyi.system.controller;
 
+import com.github.haihuoshu.framework.security.SysPasswordService;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
-import com.ruoyi.framework.web.service.SysPasswordService;
 import com.ruoyi.system.query.SysLogininforQuery;
 import com.ruoyi.system.service.SysLogininforService;
 import com.ruoyi.system.vo.SysLogininforVo;

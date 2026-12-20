@@ -1,15 +1,14 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.security.SysPasswordService;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.enums.UserStatus;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.MessageUtils;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.web.service.SysPasswordService;
 import com.ruoyi.system.service.SysUserService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -22,10 +21,9 @@ import javax.annotation.Resource;
  *
  * @author ruoyi
  */
+@Slf4j
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
-
-    private static final Logger log = LoggerFactory.getLogger(UserDetailsServiceImpl.class);
 
     @Resource
     private SysUserService userService;

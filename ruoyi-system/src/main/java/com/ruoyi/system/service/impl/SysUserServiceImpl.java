@@ -1,5 +1,6 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.security.PermissionContextHolder;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.model.LoginUser;
@@ -8,7 +9,6 @@ import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.bean.BeanValidators;
 import com.ruoyi.framework.aspectj.DataScopeAspect;
-import com.ruoyi.framework.security.context.PermissionContextHolder;
 import com.ruoyi.system.converter.SysUserConverter;
 import com.ruoyi.system.dto.*;
 import com.ruoyi.system.entity.*;
@@ -16,10 +16,9 @@ import com.ruoyi.system.mapper.*;
 import com.ruoyi.system.query.SysUserQuery;
 import com.ruoyi.system.service.*;
 import com.ruoyi.system.vo.*;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,11 +35,10 @@ import java.util.stream.Collectors;
  *
  * @author haihuoshu
  */
+@Slf4j
 @Transactional(rollbackFor = Exception.class)
 @Service
 public class SysUserServiceImpl implements SysUserService {
-
-    private static final Logger log = LoggerFactory.getLogger(SysUserServiceImpl.class);
 
     /**
      * 超级管理员角色ID
@@ -553,9 +551,14 @@ public class SysUserServiceImpl implements SysUserService {
                 .filter(StringUtils::isNotBlank)
                 .map(Long::valueOf)
                 .collect(Collectors.toSet());
-        Map<Long, SysDept> deptMap = deptIds.isEmpty() ? Collections.emptyMap()
-                : deptMapper.selectListByIds(deptIds).stream()
+        Map<Long, SysDept> deptMap = Collections.emptyMap();
+        if (!deptIds.isEmpty()) {
+            List<SysDept> sysDepts = deptMapper.selectListByIds(deptIds);
+            if (sysDepts != null) {
+                deptMap = sysDepts.stream()
                 .collect(Collectors.toMap(SysDept::getId, Function.identity()));
+            }
+        }
         for (SysUserVo vo : vos) {
             vo.setAdmin(SecurityUtils.isAdmin(Long.valueOf(vo.getId())));
             if (StringUtils.isNotBlank(vo.getDeptId())) {

@@ -1,4 +1,4 @@
-package com.ruoyi.framework.manager.factory;
+package com.ruoyi.common.manager.factory;
 
 import com.ruoyi.common.annotation.Log;
 import org.aspectj.lang.JoinPoint;

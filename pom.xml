@@ -23,6 +23,7 @@
         <module>ruoyi-common</module>
         <module>ruoyi-framework-redis</module>
         <module>ruoyi-framework-mybatis</module>
+        <module>ruoyi-framework-security</module>
         <module>ruoyi-framework</module>
         <module>ruoyi-quartz</module>
         <module>ruoyi-system</module>
@@ -201,6 +202,13 @@
             <dependency>
                 <groupId>com.github.haihuoshu</groupId>
                 <artifactId>ruoyi-framework-mybatis</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 安全认证框架 -->
+            <dependency>
+                <groupId>com.github.haihuoshu</groupId>
+                <artifactId>ruoyi-framework-security</artifactId>
                 <version>${revision}</version>
             </dependency>
 

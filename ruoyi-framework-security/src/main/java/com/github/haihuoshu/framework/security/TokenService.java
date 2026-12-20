@@ -1,4 +1,4 @@
-package com.ruoyi.framework.web.service;
+package com.github.haihuoshu.framework.security;
 
 import com.github.haihuoshu.framework.redis.CacheConstants;
 import com.github.haihuoshu.framework.redis.RedisCache;
@@ -15,8 +15,7 @@ import com.ruoyi.common.utils.uuid.IdUtils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -36,9 +35,9 @@ import java.util.function.Predicate;
  *
  * @author ruoyi
  */
+@Slf4j
 @Component
 public class TokenService {
-    private static final Logger log = LoggerFactory.getLogger(TokenService.class);
 
     // 令牌自定义标识
     @Value("${token.header}")

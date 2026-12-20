@@ -1,4 +1,4 @@
-package com.ruoyi.framework.web.service;
+package com.github.haihuoshu.framework.security;
 
 import com.github.haihuoshu.framework.redis.CacheConstants;
 import com.github.haihuoshu.framework.redis.RedisCache;
@@ -6,7 +6,6 @@ import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.exception.user.UserPasswordNotMatchException;
 import com.ruoyi.common.exception.user.UserPasswordRetryLimitExceedException;
 import com.ruoyi.common.utils.SecurityUtils;
-import com.ruoyi.framework.security.context.AuthenticationContextHolder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;

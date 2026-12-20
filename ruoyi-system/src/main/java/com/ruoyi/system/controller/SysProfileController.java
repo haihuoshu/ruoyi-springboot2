@@ -1,5 +1,7 @@
 package com.ruoyi.system.controller;
 
+import com.github.haihuoshu.framework.security.SysPasswordService;
+import com.github.haihuoshu.framework.security.TokenService;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.core.controller.BaseController;
@@ -13,8 +15,6 @@ import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
 import com.ruoyi.common.utils.file.FileUtils;
 import com.ruoyi.common.utils.file.MimeTypeUtils;
-import com.ruoyi.framework.web.service.SysPasswordService;
-import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.dto.SysUserProfileDto;
 import com.ruoyi.system.dto.SysUserPwdDto;
 import com.ruoyi.system.service.SysUserService;

@@ -1,4 +1,4 @@
-package com.ruoyi.framework.security.handle;
+package com.github.haihuoshu.framework.security;
 
 import com.alibaba.fastjson2.JSON;
 import com.ruoyi.common.constant.HttpStatus;
@@ -19,8 +19,7 @@ import java.io.Serializable;
  * @author ruoyi
  */
 @Component
-public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint, Serializable
-{
+public class AuthenticationEntryPointImpl implements AuthenticationEntryPoint, Serializable {
     private static final long serialVersionUID = -8970718410437077606L;
 
     @Override

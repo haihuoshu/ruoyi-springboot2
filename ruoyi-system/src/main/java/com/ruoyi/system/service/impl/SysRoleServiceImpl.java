@@ -1,5 +1,6 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.security.PermissionContextHolder;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.constant.UserConstants;
@@ -9,7 +10,6 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.aspectj.DataScopeAspect;
-import com.ruoyi.framework.security.context.PermissionContextHolder;
 import com.ruoyi.system.converter.SysRoleConverter;
 import com.ruoyi.system.dto.*;
 import com.ruoyi.system.entity.SysRole;

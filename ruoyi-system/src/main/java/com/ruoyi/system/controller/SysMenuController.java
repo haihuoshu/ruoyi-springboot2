@@ -1,11 +1,11 @@
 package com.ruoyi.system.controller;
 
+import com.github.haihuoshu.framework.security.TokenService;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.TreeSelect;
 import com.ruoyi.common.enums.BusinessType;
-import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.dto.SysMenuCreateDto;
 import com.ruoyi.system.dto.SysMenuSortDto;
 import com.ruoyi.system.dto.SysMenuUpdateDto;

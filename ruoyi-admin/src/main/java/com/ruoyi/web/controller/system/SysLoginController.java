@@ -1,5 +1,6 @@
 package com.ruoyi.web.controller.system;
 
+import com.github.haihuoshu.framework.security.TokenService;
 import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.core.domain.entity.SysUser;
@@ -9,7 +10,6 @@ import com.ruoyi.common.core.text.Convert;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.domain.vo.RouterVo;
 import com.ruoyi.system.service.SysConfigService;
 import com.ruoyi.system.service.SysMenuService;

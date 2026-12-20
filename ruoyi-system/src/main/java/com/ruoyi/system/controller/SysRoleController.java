@@ -1,12 +1,12 @@
 package com.ruoyi.system.controller;
 
+import com.github.haihuoshu.framework.security.TokenService;
 import com.mybatisflex.core.paginate.Page;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.R;
 import com.ruoyi.common.enums.BusinessType;
 import com.ruoyi.common.utils.poi.ExcelUtil;
-import com.ruoyi.framework.web.service.TokenService;
 import com.ruoyi.system.dto.*;
 import com.ruoyi.system.query.SysRoleQuery;
 import com.ruoyi.system.query.SysUserQuery;

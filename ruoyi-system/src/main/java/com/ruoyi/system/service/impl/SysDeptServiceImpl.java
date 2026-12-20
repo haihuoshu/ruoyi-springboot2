@@ -1,5 +1,6 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.security.PermissionContextHolder;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.TreeSelect;
@@ -9,7 +10,6 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.aspectj.DataScopeAspect;
-import com.ruoyi.framework.security.context.PermissionContextHolder;
 import com.ruoyi.system.converter.SysDeptConverter;
 import com.ruoyi.system.dto.SysDeptCreateDto;
 import com.ruoyi.system.dto.SysDeptSortDto;
