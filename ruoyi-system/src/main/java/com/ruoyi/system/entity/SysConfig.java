@@ -1,7 +1,7 @@
 package com.ruoyi.system.entity;
 
+import com.github.haihuoshu.framework.mybatis.BaseEntity;
 import com.mybatisflex.annotation.Table;
-import com.ruoyi.framework.mybatis.BaseEntity;
 import lombok.Data;
 
 /**

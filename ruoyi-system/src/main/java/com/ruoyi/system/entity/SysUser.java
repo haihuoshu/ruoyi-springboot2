@@ -1,8 +1,8 @@
 package com.ruoyi.system.entity;
 
+import com.github.haihuoshu.framework.mybatis.BaseEntity;
+import com.github.haihuoshu.framework.mybatis.UpdateOnDuplicate;
 import com.mybatisflex.annotation.Table;
-import com.ruoyi.framework.mybatis.BaseEntity;
-import com.ruoyi.framework.mybatis.UpdateOnDuplicate;
 import lombok.Data;
 
 import java.time.LocalDateTime;

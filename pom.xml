@@ -22,6 +22,7 @@
         <module>ruoyi-admin</module>
         <module>ruoyi-common</module>
         <module>ruoyi-framework-redis</module>
+        <module>ruoyi-framework-mybatis</module>
         <module>ruoyi-framework</module>
         <module>ruoyi-quartz</module>
         <module>ruoyi-system</module>
@@ -39,6 +40,7 @@
         <fastjson.version>2.0.66</fastjson.version>
         <oshi.version>7.7.3</oshi.version>
         <commons.io.version>2.22.0</commons.io.version>
+        <commons.collections4.version>4.5.0</commons.collections4.version>
         <poi.version>5.5.1</poi.version>
         <fesod.version>2.1.0-incubating</fesod.version>
         <jwt.version>0.13.0</jwt.version>
@@ -109,6 +111,13 @@
                 <groupId>commons-io</groupId>
                 <artifactId>commons-io</artifactId>
                 <version>${commons.io.version}</version>
+            </dependency>
+
+            <!-- 集合工具类 -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-collections4</artifactId>
+                <version>${commons.collections4.version}</version>
             </dependency>
 
             <!-- excel工具 -->
@@ -185,6 +194,13 @@
             <dependency>
                 <groupId>com.github.haihuoshu</groupId>
                 <artifactId>ruoyi-framework-redis</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- MyBatis 数据访问框架 -->
+            <dependency>
+                <groupId>com.github.haihuoshu</groupId>
+                <artifactId>ruoyi-framework-mybatis</artifactId>
                 <version>${revision}</version>
             </dependency>
 

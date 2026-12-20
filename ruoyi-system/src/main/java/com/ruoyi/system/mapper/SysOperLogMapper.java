@@ -1,11 +1,11 @@
 package com.ruoyi.system.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.row.Db;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.system.entity.SysOperLog;
 import com.ruoyi.system.query.SysOperLogQuery;
 import org.apache.commons.collections4.CollectionUtils;

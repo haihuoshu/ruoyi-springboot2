@@ -1,4 +1,4 @@
-package com.ruoyi.framework.mybatis;
+package com.github.haihuoshu.framework.mybatis;
 
 import com.mybatisflex.annotation.InsertListener;
 import com.mybatisflex.annotation.UpdateListener;

@@ -1,9 +1,9 @@
 package com.ruoyi.system.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.system.entity.SysNotice;
 import com.ruoyi.system.query.SysNoticeQuery;
 import org.apache.commons.lang3.ObjectUtils;

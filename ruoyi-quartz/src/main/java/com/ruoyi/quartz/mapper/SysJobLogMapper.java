@@ -1,11 +1,11 @@
 package com.ruoyi.quartz.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.row.Db;
 import com.ruoyi.common.utils.DateUtils;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.quartz.entity.SysJobLog;
 import com.ruoyi.quartz.query.SysJobLogQuery;
 import org.apache.commons.lang3.ObjectUtils;

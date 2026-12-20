@@ -1,10 +1,10 @@
 package com.ruoyi.system.entity;
 
+import com.github.haihuoshu.framework.mybatis.UpdateOnDuplicate;
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.KeyType;
 import com.mybatisflex.annotation.Table;
 import com.mybatisflex.core.keygen.KeyGenerators;
-import com.ruoyi.framework.mybatis.UpdateOnDuplicate;
 import lombok.Data;
 
 import java.io.Serializable;

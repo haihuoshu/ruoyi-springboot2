@@ -1,13 +1,14 @@
 package com.ruoyi.system.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.system.entity.SysDeptClosure;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
-import java.util.stream.Collectors;
+
+import static com.mybatisflex.core.query.QueryMethods.column;
 
 /**
  * 部门闭包表 数据访问层
@@ -81,13 +82,12 @@ public interface SysDeptClosureMapper extends BaseMapperPlus<SysDeptClosure> {
      */
     default List<Long> selectAncestorIdsByDescendantId(Long descendantId) {
         QueryWrapper wrapper = QueryWrapper.create()
+                .select(column(SysDeptClosure::getAncestorId))
                 .and(SysDeptClosure::getDescendantId).eq(descendantId)
                 .and(SysDeptClosure::getAncestorId).ne(descendantId)
                 .orderBy(SysDeptClosure::getDepth).asc();
 
-        return selectListByQuery(wrapper).stream()
-                .map(SysDeptClosure::getAncestorId)
-                .collect(Collectors.toList());
+        return selectListByQueryAs(wrapper, Long.class);
     }
 
     /**
@@ -98,11 +98,10 @@ public interface SysDeptClosureMapper extends BaseMapperPlus<SysDeptClosure> {
      */
     default List<Long> selectDescendantIdsByAncestorId(Long ancestorId) {
         QueryWrapper wrapper = QueryWrapper.create()
+                .select(column(SysDeptClosure::getDescendantId))
                 .and(SysDeptClosure::getAncestorId).eq(ancestorId);
 
-        return selectListByQuery(wrapper).stream()
-                .map(SysDeptClosure::getDescendantId)
-                .collect(Collectors.toList());
+        return selectListByQueryAs(wrapper, Long.class);
     }
 
     /**

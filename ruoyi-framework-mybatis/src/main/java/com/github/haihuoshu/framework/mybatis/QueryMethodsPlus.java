@@ -1,4 +1,4 @@
-package com.ruoyi.framework.mybatis;
+package com.github.haihuoshu.framework.mybatis;
 
 import com.mybatisflex.core.query.QueryColumn;
 import com.mybatisflex.core.query.QueryTable;

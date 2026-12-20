@@ -1,11 +1,11 @@
 package com.ruoyi.system.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryMethods;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.system.entity.SysNotice;
 import com.ruoyi.system.entity.SysNoticeRead;
 import com.ruoyi.system.query.SysNoticeReadUserQuery;
@@ -102,13 +102,12 @@ public interface SysNoticeReadMapper extends BaseMapperPlus<SysNoticeRead> {
      * 公告删除时清理对应已读记录
      *
      * @param noticeIds 公告ID集合
-     * @return 删除条数
      */
-    default int deleteByNoticeIds(Collection<Long> noticeIds) {
+    default void deleteByNoticeIds(Collection<Long> noticeIds) {
         if (CollectionUtils.isEmpty(noticeIds)) {
-            return 0;
+            return;
         }
-        return deleteByQuery(QueryWrapper.create()
+        deleteByQuery(QueryWrapper.create()
                 .and(SysNoticeRead::getNoticeId).in(noticeIds));
     }
 

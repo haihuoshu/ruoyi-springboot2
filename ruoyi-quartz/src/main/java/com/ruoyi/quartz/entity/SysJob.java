@@ -1,10 +1,10 @@
 package com.ruoyi.quartz.entity;
 
+import com.github.haihuoshu.framework.mybatis.BaseEntity;
+import com.github.haihuoshu.framework.mybatis.UpdateOnDuplicate;
 import com.mybatisflex.annotation.Table;
 import com.ruoyi.common.constant.ScheduleConstants;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseEntity;
-import com.ruoyi.framework.mybatis.UpdateOnDuplicate;
 import com.ruoyi.quartz.util.CronUtils;
 import lombok.Data;
 

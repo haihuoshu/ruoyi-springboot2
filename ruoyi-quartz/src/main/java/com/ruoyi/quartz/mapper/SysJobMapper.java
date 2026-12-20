@@ -1,9 +1,9 @@
 package com.ruoyi.quartz.mapper;
 
+import com.github.haihuoshu.framework.mybatis.BaseMapperPlus;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.ruoyi.common.utils.StringUtils;
-import com.ruoyi.framework.mybatis.BaseMapperPlus;
 import com.ruoyi.quartz.entity.SysJob;
 import com.ruoyi.quartz.query.SysJobQuery;
 import org.apache.commons.lang3.ObjectUtils;

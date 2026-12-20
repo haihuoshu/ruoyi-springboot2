@@ -1,7 +1,7 @@
 package com.ruoyi.system.service.impl;
 
+import com.github.haihuoshu.framework.mybatis.KeyGeneratorUtils;
 import com.mybatisflex.core.paginate.Page;
-import com.ruoyi.framework.mybatis.KeyGeneratorUtils;
 import com.ruoyi.system.entity.SysNoticeRead;
 import com.ruoyi.system.mapper.SysNoticeReadMapper;
 import com.ruoyi.system.query.SysNoticeReadUserQuery;
