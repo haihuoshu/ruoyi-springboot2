@@ -85,18 +85,16 @@ public class SysDictController extends BaseController {
     @Log(title = "字典管理", businessType = BusinessType.INSERT)
     @PreAuthorize("@ss.hasPermi('system:dict:add')")
     @PostMapping("/create")
-    public R<Void> create(@RequestBody @Valid SysDictCreateDto dto) {
-        dictService.createDict(dto);
-        return R.ok();
+    public R<List<SysDictVo>> create(@RequestBody @Valid SysDictCreateDto dto) {
+        return R.ok(dictService.createDict(dto));
     }
 
     @Operation(summary = "修改字典")
     @Log(title = "字典管理", businessType = BusinessType.UPDATE)
     @PreAuthorize("@ss.hasPermi('system:dict:edit')")
     @PostMapping("/update")
-    public R<Void> update(@RequestBody @Valid SysDictUpdateDto dto) {
-        dictService.updateDict(dto);
-        return R.ok();
+    public R<List<SysDictVo>> update(@RequestBody @Valid SysDictUpdateDto dto) {
+        return R.ok(dictService.updateDict(dto));
     }
 
     @Operation(summary = "删除字典")

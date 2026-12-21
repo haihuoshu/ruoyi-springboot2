@@ -59,15 +59,17 @@ public interface SysConfigService {
      * 新增配置
      *
      * @param dto 配置信息
+     * @return 配置值，用于返回给前端
      */
-    void createConfig(@Valid SysConfigCreateDto dto);
+    String createConfig(@Valid SysConfigCreateDto dto);
 
     /**
      * 修改配置
      *
      * @param dto 配置信息
+     * @return 配置值，用于返回给前端
      */
-    void updateConfig(@Valid SysConfigUpdateDto dto);
+    String updateConfig(@Valid SysConfigUpdateDto dto);
 
     /**
      * 删除配置

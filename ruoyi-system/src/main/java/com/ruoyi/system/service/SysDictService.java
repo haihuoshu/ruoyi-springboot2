@@ -67,15 +67,17 @@ public interface SysDictService {
      * 新增字典
      *
      * @param dto 字典信息
+     * @return 字典数据列表
      */
-    void createDict(@Valid SysDictCreateDto dto);
+    List<SysDictVo> createDict(@Valid SysDictCreateDto dto);
 
     /**
      * 修改字典
      *
      * @param dto 字典信息
+     * @return 字典数据列表
      */
-    void updateDict(@Valid SysDictUpdateDto dto);
+    List<SysDictVo> updateDict(@Valid SysDictUpdateDto dto);
 
     /**
      * 删除字典

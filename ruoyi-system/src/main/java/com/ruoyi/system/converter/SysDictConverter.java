@@ -7,6 +7,8 @@ import com.ruoyi.system.entity.SysDict;
 import com.ruoyi.system.vo.SysDictVo;
 import org.mapstruct.Mapper;
 
+import java.util.List;
+
 /**
  * 字典表 类型转换器
  *
@@ -20,5 +22,7 @@ public interface SysDictConverter {
     SysDict toEntity(SysDictUpdateDto item);
 
     SysDictVo toVo(SysDict item);
+
+    List<SysDictVo> toVo(List<SysDict> list);
 
 }

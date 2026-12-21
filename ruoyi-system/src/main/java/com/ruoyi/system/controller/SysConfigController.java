@@ -71,18 +71,16 @@ public class SysConfigController extends BaseController {
     @Operation(summary = "新增配置")
     @PreAuthorize("@ss.hasPermi('system:config:add')")
     @PostMapping("/create")
-    public R<Void> create(@RequestBody @Valid SysConfigCreateDto dto) {
-        sysConfigService.createConfig(dto);
-        return R.ok();
+    public R<String> create(@RequestBody @Valid SysConfigCreateDto dto) {
+        return R.ok(sysConfigService.createConfig(dto));
     }
 
     @Log(title = "配置管理", businessType = BusinessType.UPDATE)
     @Operation(summary = "修改配置")
     @PreAuthorize("@ss.hasPermi('system:config:edit')")
     @PostMapping("/update")
-    public R<Void> update(@RequestBody @Valid SysConfigUpdateDto dto) {
-        sysConfigService.updateConfig(dto);
-        return R.ok();
+    public R<String> update(@RequestBody @Valid SysConfigUpdateDto dto) {
+        return R.ok(sysConfigService.updateConfig(dto));
     }
 
     @Log(title = "配置管理", businessType = BusinessType.DELETE)

@@ -16,9 +16,8 @@ import com.ruoyi.system.utils.DictUtils;
 import com.ruoyi.system.vo.SysDictVo;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,19 +43,6 @@ public class SysDictServiceImpl implements SysDictService {
     private SysDictConverter sysDictConverter;
     @Resource
     private SysDictMapper sysDictMapper;
-
-    /**
-     * 应用就绪时初始化字典到缓存
-     * <p>
-     * 不使用 @PostConstruct：缓存变更监听器（@TransactionalEventListener）在全部单例
-     * 实例化完成后才注册，@PostConstruct 阶段发布的事件无监听器接收会丢失。
-     * 应用就绪后无事务上下文，事件监听器按 fallback 立即执行，保持「清空 + 全量重建」的预热语义。
-     */
-    @EventListener(ApplicationReadyEvent.class)
-    public void init() {
-        DictUtils.clearDictCache();
-        loadingDictCache();
-    }
 
     /**
      * 分页查询字典数据列表（仅数据节点）
@@ -113,8 +99,8 @@ public class SysDictServiceImpl implements SysDictService {
      * @param dictCategory 字典类别（类别编码，即类别节点的 dict_value）
      * @return 字典数据列表
      */
-    @Override
     @Cacheable(cacheNames = CacheConstants.SYS_DICT_CACHE_NAME, key = "#dictCategory")
+    @Override
     public List<SysDictVo> getDictDataByCategory(String dictCategory) {
         return sysDictMapper.selectDataListByCategory(dictCategory).stream()
                 .map(sysDictConverter::toVo)
@@ -137,14 +123,17 @@ public class SysDictServiceImpl implements SysDictService {
      * 新增字典
      *
      * @param dto 字典信息
+     * @return 字典数据列表
      */
+    @CachePut(cacheNames = CacheConstants.SYS_DICT_CACHE_NAME, key = "#dto.dictCategory")
     @Override
-    public void createDict(SysDictCreateDto dto) {
+    public List<SysDictVo> createDict(SysDictCreateDto dto) {
         if (this.isCategoryCreate(dto)) {
             this.createDictCategory(dto);
         } else {
             this.createDictData(dto);
         }
+        return sysDictConverter.toVo(sysDictMapper.selectDataListByCategory(dto.getDictCategory()));
     }
 
     /**
@@ -218,9 +207,11 @@ public class SysDictServiceImpl implements SysDictService {
      * 修改字典
      *
      * @param dto 字典信息
+     * @return 字典数据列表
      */
+    @CachePut(cacheNames = CacheConstants.SYS_DICT_CACHE_NAME, key = "#dto.dictCategory")
     @Override
-    public void updateDict(SysDictUpdateDto dto) {
+    public List<SysDictVo> updateDict(SysDictUpdateDto dto) {
         SysDict dict = this.validateDictExists(dto.getId());
 
         if (this.isCategoryNode(dict)) {
@@ -228,6 +219,8 @@ public class SysDictServiceImpl implements SysDictService {
         } else {
             this.updateDictData(dict, dto);
         }
+
+        return sysDictConverter.toVo(sysDictMapper.selectDataListByCategory(dict.getDictCategory()));
     }
 
     /**
