@@ -1,10 +1,11 @@
 package com.ruoyi.system.utils;
 
 import com.github.haihuoshu.framework.redis.CacheConstants;
-import com.github.haihuoshu.framework.redis.CacheEventUtils;
 import com.github.haihuoshu.framework.redis.CacheUtils;
 import com.ruoyi.common.utils.StringUtils;
+import com.ruoyi.common.utils.spring.SpringUtils;
 import com.ruoyi.system.entity.SysDict;
+import com.ruoyi.system.mapper.SysDictMapper;
 
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +17,12 @@ import java.util.Map;
  * @author ruoyi
  */
 public class DictUtils {
+
+    /**
+     * 字典表 数据访问层
+     */
+    private static final SysDictMapper SYS_DICT_MAPPER = SpringUtils.getBean(SysDictMapper.class);
+
     /**
      * 分隔符
      */
@@ -28,7 +35,7 @@ public class DictUtils {
      * @param dictDatas 字典数据列表
      */
     public static void setDictCache(String key, List<SysDict> dictDatas) {
-        CacheEventUtils.put(CacheConstants.SYS_DICT_CACHE_NAME, key, dictDatas);
+        CacheUtils.put(CacheConstants.SYS_DICT_CACHE_NAME, key, dictDatas);
     }
 
     /**
@@ -38,7 +45,7 @@ public class DictUtils {
      * @return dictDatas 字典数据列表
      */
     public static List<SysDict> getDictCache(String key) {
-        return CacheUtils.get(CacheConstants.SYS_DICT_CACHE_NAME, key);
+        return CacheUtils.get(CacheConstants.SYS_DICT_CACHE_NAME, key, () -> SYS_DICT_MAPPER.selectDataListByCategory(key));
     }
 
     /**
@@ -117,14 +124,14 @@ public class DictUtils {
      * @param key 字典键
      */
     public static void removeDictCache(String key) {
-        CacheEventUtils.evict(CacheConstants.SYS_DICT_CACHE_NAME, key);
+        CacheUtils.evict(CacheConstants.SYS_DICT_CACHE_NAME, key);
     }
 
     /**
      * 清空字典缓存（发布缓存变更事件）
      */
     public static void clearDictCache() {
-        CacheEventUtils.evictAll(CacheConstants.SYS_DICT_CACHE_NAME);
+        CacheUtils.clear(CacheConstants.SYS_DICT_CACHE_NAME);
     }
 
 }

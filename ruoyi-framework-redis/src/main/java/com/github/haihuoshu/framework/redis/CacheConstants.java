@@ -32,11 +32,6 @@ public class CacheConstants {
     public static final String SYS_DICT_CACHE_NAME = "sys_dict";
 
     /**
-     * 参数管理缓存名称（Spring Cache，key 前缀为 sys_config::）
-     */
-    public static final String SYS_CONFIG_CACHE_NAME = "sys_config";
-
-    /**
      * 防重提交 redis key
      */
     public static final String REPEAT_SUBMIT_KEY = "repeat_submit:";
@@ -50,4 +45,10 @@ public class CacheConstants {
      * 登录账户密码错误次数 redis key
      */
     public static final String PWD_ERR_CNT_KEY = "pwd_err_cnt:";
+
+    /**
+     * 配置管理
+     */
+    public static final String CONFIG = "sys_config";
+
 }

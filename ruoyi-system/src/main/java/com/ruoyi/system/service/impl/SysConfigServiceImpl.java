@@ -18,7 +18,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,14 +86,15 @@ public class SysConfigServiceImpl implements SysConfigService {
      * @param configKey 配置键
      * @return 配置值
      */
-    @Cacheable(cacheNames = CacheConstants.SYS_CONFIG_CACHE_NAME, key = "#configKey")
     @Override
     public String getConfigValue(String configKey) {
-        SysConfig config = sysConfigMapper.selectOneByConfigKey(configKey);
-        if (Objects.nonNull(config)) {
-            return config.getConfigValue();
-        }
-        return StringUtils.EMPTY;
+        return CacheUtils.get(CacheConstants.CONFIG, configKey, () -> {
+            SysConfig config = sysConfigMapper.selectOneByConfigKey(CAPTCHA_CONFIG_KEY);
+            if (Objects.nonNull(config)) {
+                return config.getConfigValue();
+            }
+            return StringUtils.EMPTY;
+        });
     }
 
     /**
@@ -104,14 +104,7 @@ public class SysConfigServiceImpl implements SysConfigService {
      */
     @Override
     public boolean getCaptchaEnabled() {
-        // 同类自调用不走 AOP 代理，@Cacheable 无法生效，此处经 CacheUtils 直取（valueLoader 回源）
-        String captchaEnabled = CacheUtils.get(CacheConstants.SYS_CONFIG_CACHE_NAME, CAPTCHA_CONFIG_KEY, () -> {
-            SysConfig config = sysConfigMapper.selectOneByConfigKey(CAPTCHA_CONFIG_KEY);
-            if (Objects.nonNull(config)) {
-                return config.getConfigValue();
-            }
-            return StringUtils.EMPTY;
-        });
+        String captchaEnabled = this.getConfigValue(CAPTCHA_CONFIG_KEY);
         if (StringUtils.isEmpty(captchaEnabled)) {
             return false;
         }
@@ -124,7 +117,7 @@ public class SysConfigServiceImpl implements SysConfigService {
      * @param dto 参数配置信息
      * @return 配置值，用于返回给前端
      */
-    @CachePut(cacheNames = CacheConstants.SYS_CONFIG_CACHE_NAME, key = "#dto.configKey")
+    @CachePut(cacheNames = CacheConstants.CONFIG, key = "#dto.configKey")
     @Override
     public String createConfig(SysConfigCreateDto dto) {
         this.validateConfigKeyUnique(null, dto.getConfigKey());
@@ -169,7 +162,7 @@ public class SysConfigServiceImpl implements SysConfigService {
      * @param dto 参数配置信息
      * @return 配置值，用于返回给前端
      */
-    @CachePut(cacheNames = CacheConstants.SYS_CONFIG_CACHE_NAME, key = "#dto.configKey")
+    @CachePut(cacheNames = CacheConstants.CONFIG, key = "#dto.configKey")
     @Override
     public String updateConfig(SysConfigUpdateDto dto) {
         SysConfig config = this.validateConfigExists(dto.getId());
@@ -181,7 +174,7 @@ public class SysConfigServiceImpl implements SysConfigService {
         sysConfigMapper.update(entity);
 
         if (ObjectUtils.notEqual(config.getConfigKey(), dto.getConfigKey())) {
-            CacheUtils.evict(CacheConstants.SYS_CONFIG_CACHE_NAME, config.getConfigKey());
+            CacheUtils.evict(CacheConstants.CONFIG, config.getConfigKey());
         }
 
         return entity.getConfigValue();
@@ -195,38 +188,40 @@ public class SysConfigServiceImpl implements SysConfigService {
     @Override
     public void deleteConfig(List<Long> configIds) {
         List<SysConfig> configList = sysConfigMapper.selectListByIds(configIds);
+        if (CollectionUtils.isEmpty(configList)) {
+            return;
+        }
 
         List<String> configKeys = new ArrayList<>();
 
-        if (CollectionUtils.isNotEmpty(configList)) {
-            configList.forEach(config -> {
-                if (Objects.equals(UserConstants.YES, config.getConfigType())) {
-                    throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
-                }
-                configKeys.add(config.getConfigKey());
-            });
-        }
+        configList.forEach(config -> {
+            if (Objects.equals(UserConstants.YES, config.getConfigType())) {
+                throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
+            }
+            configKeys.add(config.getConfigKey());
+        });
 
         sysConfigMapper.deleteBatchByIds(configIds);
 
         for (String configKey : configKeys) {
-            CacheUtils.evict(CacheConstants.SYS_CONFIG_CACHE_NAME, configKey);
+            CacheUtils.evict(CacheConstants.CONFIG, configKey);
         }
     }
 
     /**
-     * 重置参数缓存数据（发布清空与全量重建事件，提交后按顺序执行，保持原语义）
+     * 刷新配置缓存
      */
     @Override
     public void refreshConfigCache() {
-        CacheUtils.clear(CacheConstants.SYS_CONFIG_CACHE_NAME);
+        CacheUtils.clear(CacheConstants.CONFIG);
 
         List<SysConfig> configList = sysConfigMapper.selectAll();
-        if (CollectionUtils.isNotEmpty(configList)) {
+        if (CollectionUtils.isEmpty(configList)) {
+            return;
+        }
 
-            for (SysConfig config : configList) {
-                CacheUtils.put(CacheConstants.SYS_CONFIG_CACHE_NAME, config.getConfigKey(), config.getConfigValue());
-            }
+        for (SysConfig config : configList) {
+            CacheUtils.put(CacheConstants.CONFIG, config.getConfigKey(), config.getConfigValue());
         }
     }
 

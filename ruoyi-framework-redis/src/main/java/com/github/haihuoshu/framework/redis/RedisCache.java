@@ -3,6 +3,7 @@ package com.github.haihuoshu.framework.redis;
 import org.redisson.api.*;
 import org.redisson.api.options.KeysScanOptions;
 import org.redisson.client.codec.Codec;
+import org.redisson.codec.JsonJacksonCodec;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -19,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class RedisCache {
 
-    private static final Codec CODEC = RedisJsonJacksonCodec.INSTANCE;
+    private static final Codec CODEC = JsonJacksonCodec.INSTANCE;
 
     @Resource
     private RedissonClient redissonClient;
