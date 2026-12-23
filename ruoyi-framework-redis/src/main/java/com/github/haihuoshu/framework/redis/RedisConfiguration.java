@@ -1,5 +1,8 @@
 package com.github.haihuoshu.framework.redis;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.codec.JsonJacksonCodec;
@@ -32,8 +35,12 @@ public class RedisConfiguration {
      */
     @Bean(destroyMethod = "shutdown")
     public RedissonClient redissonClient(RedisProperties redisProperties) {
+        ObjectMapper objectMapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
         Config config = new Config()
-                .setCodec(JsonJacksonCodec.INSTANCE);
+                .setCodec(new JsonJacksonCodec(objectMapper));
 
         if (StringUtils.hasText(redisProperties.getUsername())) {
             config.setUsername(redisProperties.getUsername());
@@ -71,7 +78,6 @@ public class RedisConfiguration {
             }
         };
         cacheManager.setTransactionAware(true);
-        cacheManager.setCodec(JsonJacksonCodec.INSTANCE);
         return cacheManager;
     }
 }

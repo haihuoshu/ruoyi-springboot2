@@ -9,7 +9,6 @@ import org.redisson.api.RedissonClient;
 import org.redisson.api.options.KeysScanOptions;
 import org.redisson.api.redisnode.RedisNode;
 import org.redisson.api.redisnode.RedisNodes;
-import org.redisson.codec.JsonJacksonCodec;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -93,7 +92,7 @@ public class CacheController {
     @PreAuthorize("@ss.hasPermi('monitor:cache:list')")
     @GetMapping("/getValue/{cacheName}/{cacheKey}")
     public R<SysCache> getCacheValue(@PathVariable String cacheName, @PathVariable String cacheKey) {
-        RBucket<Object> bucket = redissonClient.getBucket(cacheKey, JsonJacksonCodec.INSTANCE);
+        RBucket<Object> bucket = redissonClient.getBucket(cacheKey);
         Object value = bucket.get();
         String cacheValue = value == null ? null : String.valueOf(value);
         SysCache sysCache = new SysCache(cacheName, cacheKey, cacheValue);

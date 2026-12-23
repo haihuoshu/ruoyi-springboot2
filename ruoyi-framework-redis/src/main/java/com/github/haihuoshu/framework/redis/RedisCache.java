@@ -2,8 +2,6 @@ package com.github.haihuoshu.framework.redis;
 
 import org.redisson.api.*;
 import org.redisson.api.options.KeysScanOptions;
-import org.redisson.client.codec.Codec;
-import org.redisson.codec.JsonJacksonCodec;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -20,25 +18,23 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class RedisCache {
 
-    private static final Codec CODEC = JsonJacksonCodec.INSTANCE;
-
     @Resource
     private RedissonClient redissonClient;
 
     private <T> RBucket<T> getBucket(final String key) {
-        return redissonClient.getBucket(key, CODEC);
+        return redissonClient.getBucket(key);
     }
 
     private <T> RList<T> getList(final String key) {
-        return redissonClient.getList(key, CODEC);
+        return redissonClient.getList(key);
     }
 
     private <T> RSet<T> getSet(final String key) {
-        return redissonClient.getSet(key, CODEC);
+        return redissonClient.getSet(key);
     }
 
     private <T> RMap<Object, T> getMap(final String key) {
-        return redissonClient.getMap(key, CODEC);
+        return redissonClient.getMap(key);
     }
 
     /**
@@ -275,7 +271,7 @@ public class RedisCache {
      * @return 是否成功
      */
     public boolean deleteCacheMapValue(final String key, final String hKey) {
-        RMap<String, Object> map = redissonClient.getMap(key, CODEC);
+        RMap<String, Object> map = redissonClient.getMap(key);
         return map.fastRemove(hKey) > 0;
     }
 

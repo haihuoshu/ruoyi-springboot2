@@ -34,6 +34,12 @@
             <artifactId>redisson-spring-cache</artifactId>
         </dependency>
 
+        <!-- Jackson Java 8 时间类型支持 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
     </dependencies>
 
 </project>
